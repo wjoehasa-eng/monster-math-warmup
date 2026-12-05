@@ -722,8 +722,8 @@ H.galaxy = (c, e, p) => {
   }
   c.restore();
   const g = c.createRadialGradient(env.cx, env.cy, 0, env.cx, env.cy, env.R);
-  g.addColorStop(0, 'rgba(255,255,255,' + (1 - p) * 0.9 + ')');
-  g.addColorStop(0.5, 'rgba(179,168,255,' + (1 - p) * 0.45 + ')');
+  g.addColorStop(0, 'rgba(255,255,255,' + (1 - p) * 0.5 + ')');
+  g.addColorStop(0.5, 'rgba(179,168,255,' + (1 - p) * 0.3 + ')');
   g.addColorStop(1, 'rgba(120,100,255,0)');
   c.fillStyle = g;
   c.beginPath(); c.arc(env.cx, env.cy, env.R, 0, 6.3); c.fill();
@@ -956,20 +956,22 @@ H.pillars = (c, e, p) => {
   for (let i = 0; i < n; i++) {
     const x = env.cx + (i - (n - 1) / 2) * env.W * 0.12 + (r() - 0.5) * 20;
     const hh = env.H * (0.42 + r() * 0.42) * easeOut(Math.min(1, p * 2.4));
-    const w = env.W * 0.026;
-    const g = c.createLinearGradient(0, env.H, 0, env.H - hh);
+    const w = env.W * 0.022;
+    const g = c.createLinearGradient(x - w, 0, x + w, 0);
     g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.45, col);
-    g.addColorStop(1, '#ffffff');
-    for (let k = 3; k >= 0; k--) {
-      const ww = w * (1 + k * 0.85);
-      c.globalAlpha = (1 - p) * 0.32 / (k + 1);
+    g.addColorStop(0.42, col);
+    g.addColorStop(0.5, '#ffffff');
+    g.addColorStop(0.58, col);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    const slices = 14;
+    for (let k = 0; k < slices; k++) {
+      const f0 = k / slices;
+      const fade = 1 - f0;
+      c.globalAlpha = (1 - p) * 0.5 * fade * fade;
       c.fillStyle = g;
-      c.fillRect(x - ww / 2, env.H - hh, ww, hh);
+      const y0 = env.H - (f0 + 1 / slices) * hh;
+      c.fillRect(x - w, y0, w * 2, hh / slices + 1.2);
     }
-    c.globalAlpha = (1 - p) * 0.85;
-    c.fillStyle = g;
-    c.fillRect(x - w * 0.12, env.H - hh, w * 0.24, hh);
   }
   c.globalAlpha = 1;
 };
