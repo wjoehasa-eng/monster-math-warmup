@@ -1385,13 +1385,16 @@ function drawDragon(c, t) {
 
   // 목
   c.beginPath();
-  c.moveTo(-34, 6);
-  c.quadraticCurveTo(-30, -74, -24, -104);
-  c.lineTo(24, -104);
-  c.quadraticCurveTo(30, -74, 34, 6);
+  c.moveTo(-40, 12);
+  c.quadraticCurveTo(-34, -58, -22, -100);
+  c.lineTo(22, -100);
+  c.quadraticCurveTo(34, -58, 40, 12);
   c.closePath();
   c.fillStyle = '#3a86e0'; c.fill();
   c.lineWidth = 7; c.strokeStyle = '#0a2350'; c.stroke();
+  c.strokeStyle = 'rgba(10,35,80,.35)'; c.lineWidth = 3;
+  c.beginPath(); c.moveTo(-30, -4); c.lineTo(-20, -84); c.stroke();
+  c.beginPath(); c.moveTo(30, -4); c.lineTo(20, -84); c.stroke();
 
   // 머리
   c.beginPath();
