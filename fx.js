@@ -39,29 +39,28 @@ const H = {};
 /* ------------------------------------------------------------------ 기본 */
 H.slash = (c, e, p) => {
   const cx = env.cx + (e.ox || 0), cy = env.cy + (e.oy || 0);
-  const R = (e.r || 1) * env.R * 1.6;
+  const R = (e.r || 1) * env.R * 1.55;
   const ang = e.angle === undefined ? -0.6 : e.angle;
   const span = e.span === undefined ? 1.8 : e.span;
   const start = ang - span / 2;
-  const end = start + span * easeOut(p);
+  const head = start + span * easeOut(p);
   const col = e.color || '#bfe9ff';
   c.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 22; i++) {
-    const f = i / 21;
-    const a = end - span * 0.62 * f;
-    if (a < start) continue;
-    c.globalAlpha = (1 - f) * (1 - p) * 0.95;
-    c.strokeStyle = i < 2 ? '#ffffff' : col;
-    c.lineWidth = (1 - f) * 22 * env.R / 120 + 1.2;
-    c.beginPath();
-    c.arc(cx, cy, R * (1 - f * 0.05), a, a + 0.11);
-    c.stroke();
+  c.lineCap = 'round';
+  const segs = 24;
+  for (let i = 0; i < segs; i++) {
+    const f = i / (segs - 1);
+    const a = head - (head - start) * f;
+    const taper = Math.sin(Math.PI * Math.min(1, (1 - f) * 1.08));
+    c.globalAlpha = (1 - p) * 0.85 * (1 - f * 0.55);
+    c.strokeStyle = f < 0.16 ? '#ffffff' : col;
+    c.lineWidth = (1.5 + 17 * taper) * env.R / 120;
+    c.beginPath(); c.arc(cx, cy, R * (1 - f * 0.035), a - 0.05, a + 0.02); c.stroke();
   }
-  if (p < 0.6) {
-    c.globalAlpha = (1 - p / 0.6) * 0.55;
-    c.strokeStyle = '#ffffff'; c.lineWidth = 1.6;
-    c.beginPath(); c.arc(cx, cy, R * 1.02, start, end); c.stroke();
-  }
+  /* 얇은 잔상 선 */
+  c.globalAlpha = (1 - p) * 0.35;
+  c.strokeStyle = '#ffffff'; c.lineWidth = 1.8;
+  c.beginPath(); c.arc(cx, cy, R * 1.02, start, head); c.stroke();
   c.globalAlpha = 1;
 };
 

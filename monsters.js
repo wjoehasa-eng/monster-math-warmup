@@ -850,7 +850,7 @@ F.kraken = {
       const dir = side;
       const len = 168 + k * 18;
       c.beginPath();
-      c.moveTo(x0, 30);
+      c.moveTo(x0, 52);
       c.bezierCurveTo(
         x0 + dir * (44 + Math.sin(t * 1.5 + ph) * 26), 104,
         x0 + dir * (96 + Math.sin(t * 1.3 + ph + 1) * 34), 142,
