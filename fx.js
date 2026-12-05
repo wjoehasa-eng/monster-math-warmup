@@ -757,7 +757,7 @@ H.sunflare = (c, e, p) => {
 
 H.flash = (c, e, p) => {
   c.globalCompositeOperation = 'lighter';
-  c.globalAlpha = (1 - p) * (e.a || 0.5);
+  c.globalAlpha = (1 - p) * (e.a || 0.5) * 0.72;
   c.fillStyle = e.color || '#ffffff';
   c.fillRect(0, 0, env.W, env.H);
   c.globalAlpha = 1;

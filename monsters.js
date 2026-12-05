@@ -346,7 +346,8 @@ function mouth(c, type, y, w, A, t) {
   c.restore();
 }
 
-function aura(c, t, A, r, n, alpha) {
+function aura(c, t, A, rIn, n, alpha) {
+  const r = rIn * 0.72;
   c.save();
   c.globalCompositeOperation = 'lighter';
   const g = c.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.5);
@@ -463,12 +464,12 @@ function humanBody(c, t, A, o) {
     c.fillStyle = shade(A.body2, -0.06);
     c.lineWidth = 7;
     c.beginPath();
-    c.moveTo(dir * 22, 58); c.lineTo(dir * 62, 58);
-    c.lineTo(dir * 56, 118); c.lineTo(dir * 20, 118);
+    c.moveTo(dir * 18, 54); c.lineTo(dir * 68, 54);
+    c.lineTo(dir * 60, 118); c.lineTo(dir * 16, 118);
     c.closePath(); c.fill(); c.stroke();
     c.beginPath();
-    c.moveTo(dir * 22, 114); c.lineTo(dir * 56, 114);
-    c.lineTo(dir * 52 + step, 168); c.lineTo(dir * 26 + step, 168);
+    c.moveTo(dir * 18, 114); c.lineTo(dir * 60, 114);
+    c.lineTo(dir * 56 + step, 168); c.lineTo(dir * 22 + step, 168);
     c.closePath(); c.fill(); c.stroke();
     c.fillStyle = shade(A.body, 0.05);
     c.beginPath();
@@ -755,7 +756,7 @@ F.dragon = {
     const blink = blinkOf(t, m);
     aura(c, t, A, 220, 9, 0.7);
     tail(c, o.tl || 'spike', 40, 118, A, t, 1);
-    wings(c, o.w || 'bat', -20, flap, A, 1);
+    wings(c, o.w || 'bat', -44, flap, A, 1.02);
     const h = beastBody(c, t, A, { headX: 78, headY: -118, pt: o.pt });
     c.save();
     c.translate(h.headX, h.headY);
@@ -843,15 +844,15 @@ F.kraken = {
       const side = i < n / 2 ? -1 : 1;
       const k = i % (n / 2);
       const ph = i * 1.3;
-      const x0 = side * (40 + k * 14);
+      const x0 = side * (62 + k * 16);
       const dir = side;
-      const len = 210 + k * 22;
+      const len = 168 + k * 18;
       c.beginPath();
       c.moveTo(x0, 30);
       c.bezierCurveTo(
-        x0 + dir * (30 + Math.sin(t * 1.5 + ph) * 26), 110,
-        x0 + dir * (70 + Math.sin(t * 1.3 + ph + 1) * 34), 150,
-        x0 + dir * (46 + Math.sin(t * 1.7 + ph + 2) * 44), len
+        x0 + dir * (44 + Math.sin(t * 1.5 + ph) * 26), 104,
+        x0 + dir * (96 + Math.sin(t * 1.3 + ph + 1) * 34), 142,
+        x0 + dir * (72 + Math.sin(t * 1.7 + ph + 2) * 44), len
       );
       c.lineCap = 'round';
       c.strokeStyle = A.edge; c.lineWidth = 30; c.stroke();

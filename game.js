@@ -447,7 +447,7 @@ function resizeCanvas() {
   trailCv.height = Math.max(1, Math.round(canvas.height * 0.5));
   env.W = w; env.H = h;
   env.cx = w / 2;
-  env.cy = h * 0.48;
+  env.cy = h * 0.455;
   env.R = Math.min(w * 0.30, h * 0.33);
   env.q = S.quality;
   FXM.setEnv(env);
@@ -457,7 +457,7 @@ function resizeCanvas() {
 
 /* 괴물 그림의 세로 범위(머리끝 -250 ~ 발끝 +210)를 화면에 꽉 차게 맞춘다 */
 function monsterScale(m) {
-  const s = Math.min(env.W * 0.86 / 320, env.H * 0.80 / 460);
+  const s = Math.min(env.W * 0.86 / 320, env.H * 0.76 / 470);
   return s * ((m && m.bossScale) || 1);
 }
 
@@ -715,8 +715,8 @@ function frame(now) {
     const dieK = easeIn(m.death);
 
     /* 괴물만 담는 작은 버퍼 (전체 화면 버퍼는 느리다) */
-    const bw = Math.min(canvas.width, Math.max(64, Math.round(520 * scale * dpr)));
-    const bh = Math.min(canvas.height, Math.max(64, Math.round(560 * scale * dpr)));
+    const bw = Math.min(canvas.width, Math.max(64, Math.round(620 * scale * dpr)));
+    const bh = Math.min(canvas.height, Math.max(64, Math.round(680 * scale * dpr)));
     if (buf.width !== bw || buf.height !== bh) { buf.width = bw; buf.height = bh; }
     const bcw = bw / dpr, bch = bh / dpr;
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1006,7 +1006,7 @@ function onCorrect() {
   S.shake = Math.min(30, 7 + tierIdx * 4 + S.combo * 0.35);
   S.punch = tierIdx >= 3 ? 1 : 0.5;
   S.hitstop = tierIdx >= 3 ? 55 + tierIdx * 14 : 18;
-  S.flashA = [0.06, 0.1, 0.16, 0.24, 0.3, 0.4][tierIdx] || 0.1;
+  S.flashA = [0.05, 0.08, 0.12, 0.16, 0.2, 0.26][tierIdx] || 0.08;
   S.flashColor = (ELEMENTS[tech.el] || {}).color || '#ffffff';
   S.lastTech = tech;
 
@@ -1015,6 +1015,8 @@ function onCorrect() {
   showBanner(tech, isNew);
   popText('-' + dmg, '#ffffff');
   if (S.combo >= 3) popText(S.combo + ' COMBO', tier.color, true);
+  if (S.combo === 10) showToast('콤보 10! 초필살 해금!', true);
+  if (S.combo === 20) showToast('콤보 20! 궁극기 개방!', true);
 
   /* 피격 파편 + 충격 */
   const mp = ART.palOf(m.def);
