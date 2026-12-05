@@ -318,8 +318,9 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .mode-opt .mo-txt small{font-size:11px;font-weight:700;color:#9fb0d6;}
 .mode-opt.on .mo-txt small{color:#cfe0ff;}
 @media (max-width:430px){
-  .hbtn .hbtn-txt{display:none;}
+  #codexBtn .hbtn-txt{display:none;}
   .hbtn{padding:4px 6px;}
+  .hbtn b{font-size:11px;}
 }
 
 /* codex */
