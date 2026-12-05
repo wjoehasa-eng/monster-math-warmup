@@ -833,8 +833,8 @@ H.sandStorm = (c, e, p) => {
     const x = env.cx + Math.cos(a) * d;
     const y = env.cy + Math.sin(a) * d * 0.55 - p * env.R * 0.35;
     const s = 0.7 + r() * 2.4;
-    c.globalAlpha = (1 - p) * 0.6;
-    c.fillStyle = i % 6 ? '#e8c48a' : '#ffe9bd';
+    c.globalAlpha = (1 - p) * 0.5;
+    c.fillStyle = i % 6 ? '#d9a86a' : '#f0d29a';
     c.beginPath(); c.arc(x, y, s, 0, 6.3); c.fill();
   }
   for (let k = 0; k < 6; k++) {
@@ -875,8 +875,8 @@ H.sandPillar = (c, e, p) => {
     /* 흩날리는 알갱이 */
     for (let k = 0; k < 12; k++) {
       const f = r();
-      c.globalAlpha = (1 - p) * 0.85 * (1 - f * 0.6);
-      c.fillStyle = k % 3 ? '#f6dda6' : '#fff6dc';
+      c.globalAlpha = (1 - p) * 0.6 * (1 - f * 0.6);
+      c.fillStyle = k % 3 ? '#e8c48a' : '#f6dda6';
       c.beginPath();
       c.arc(x + (r() - 0.5) * w * 5 + Math.sin(f * 12 + p * 8) * 16, ground - f * h * 1.05, 1 + r() * 2, 0, 6.3);
       c.fill();
