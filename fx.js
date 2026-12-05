@@ -979,18 +979,22 @@ H.pillars = (c, e, p) => {
 H.lightningStorm = (c, e, p) => {
   const r = rng(e.seed);
   c.globalCompositeOperation = 'lighter';
-  /* 먹구름 */
-  c.globalAlpha = (1 - p) * 0.75;
-  for (let i = 0; i < 9; i++) {
-    const x = env.W * (-0.05 + i * 0.14), y = env.H * 0.07 + (r() - 0.5) * 18;
-    const rr = env.W * (0.09 + r() * 0.05);
-    const g2 = c.createLinearGradient(0, y - rr * 0.6, 0, y + rr * 0.5);
-    g2.addColorStop(0, '#3d3570'); g2.addColorStop(1, '#150f2e');
+  /* 먹구름 (어둡게, 화면을 덮지 않게) */
+  c.save();
+  c.globalCompositeOperation = 'source-over';
+  c.globalAlpha = (1 - p) * 0.85;
+  for (let i = 0; i < 7; i++) {
+    const x = env.W * (-0.02 + i * 0.17), y = env.H * 0.05 + (r() - 0.5) * 14;
+    const rr = env.W * (0.055 + r() * 0.03);
+    const g2 = c.createLinearGradient(0, y - rr * 0.7, 0, y + rr * 0.55);
+    g2.addColorStop(0, '#2a2350'); g2.addColorStop(1, '#0b0620');
     c.fillStyle = g2;
-    c.beginPath(); c.ellipse(x, y, rr, rr * 0.5, 0, 0, 6.3); c.fill();
-    c.beginPath(); c.ellipse(x - rr * 0.55, y + rr * 0.2, rr * 0.6, rr * 0.4, 0, 0, 6.3); c.fill();
-    c.beginPath(); c.ellipse(x + rr * 0.5, y + rr * 0.24, rr * 0.66, rr * 0.42, 0, 0, 6.3); c.fill();
+    c.beginPath(); c.ellipse(x, y, rr, rr * 0.55, 0, 0, 6.3); c.fill();
+    c.beginPath(); c.ellipse(x - rr * 0.6, y + rr * 0.22, rr * 0.62, rr * 0.44, 0, 0, 6.3); c.fill();
+    c.beginPath(); c.ellipse(x + rr * 0.55, y + rr * 0.26, rr * 0.7, rr * 0.46, 0, 0, 6.3); c.fill();
   }
+  c.restore();
+  c.globalCompositeOperation = 'lighter';
   for (let b = 0; b < 7; b++) {
     const ang = r() * 6.283;
     const tx = env.cx + Math.cos(ang) * env.R * (0.4 + r() * 1.1);
@@ -1238,13 +1242,13 @@ H.supernova = (c, e, p) => {
   const cx = env.cx, cy = env.cy;
   const R = env.R * (0.25 + easeOut(Math.min(1, p * 1.6)) * 3.2);
   c.globalCompositeOperation = 'lighter';
-  c.globalAlpha = (1 - p) * 0.75;
-  const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 0.55);
+  c.globalAlpha = (1 - p) * 0.5;
+  const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 0.38);
   g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.35, e.color || '#fff3c0');
+  g.addColorStop(0.45, e.color || '#fff3c0');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = g;
-  c.beginPath(); c.arc(cx, cy, R * 0.55, 0, 6.3); c.fill();
+  c.beginPath(); c.arc(cx, cy, R * 0.38, 0, 6.3); c.fill();
   for (let i = 0; i < 36; i++) {
     const a = (i / 36) * 6.283 + p * 0.4;
     c.globalAlpha = (1 - p) * 0.9;
