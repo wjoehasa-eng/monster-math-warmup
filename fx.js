@@ -204,12 +204,32 @@ H.bolt = (c, e, p) => {
     c.beginPath();
     pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
   };
-  c.globalAlpha = (1 - p) * 0.4 * flick; c.strokeStyle = col; c.lineWidth = 34 * env.R / 120;
+  c.globalAlpha = (1 - p) * 0.22 * flick; c.strokeStyle = col; c.lineWidth = 62 * env.R / 120;
   path(); c.stroke();
-  c.globalAlpha = (1 - p) * 0.85 * flick; c.strokeStyle = col; c.lineWidth = 12 * env.R / 120;
+  c.globalAlpha = (1 - p) * 0.5 * flick; c.strokeStyle = col; c.lineWidth = 30 * env.R / 120;
   path(); c.stroke();
-  c.globalAlpha = (1 - p) * flick; c.strokeStyle = '#ffffff'; c.lineWidth = 3.6 * env.R / 120;
+  c.globalAlpha = (1 - p) * 0.9 * flick; c.strokeStyle = '#eaf7ff'; c.lineWidth = 12 * env.R / 120;
   path(); c.stroke();
+  c.globalAlpha = (1 - p) * flick; c.strokeStyle = '#ffffff'; c.lineWidth = 4 * env.R / 120;
+  path(); c.stroke();
+  /* 갈라진 가지 */
+  const br = rng(e.seed + 7);
+  c.strokeStyle = col; c.lineJoin = 'round';
+  for (let b = 0; b < 2; b++) {
+    const i0 = 2 + b * 3;
+    if (i0 + 1 >= pts.length) continue;
+    const [bx, by] = pts[i0];
+    c.globalAlpha = (1 - p) * 0.55 * flick;
+    c.lineWidth = 8 * env.R / 120;
+    c.beginPath(); c.moveTo(bx, by);
+    let x = bx, y = by;
+    for (let k = 0; k < 3; k++) { x += (br() - 0.5) * env.R * 0.55; y += env.R * 0.14; c.lineTo(x, y); }
+    c.stroke();
+    c.globalAlpha = (1 - p) * flick * 0.8;
+    c.strokeStyle = '#ffffff'; c.lineWidth = 2.2;
+    c.stroke();
+    c.strokeStyle = col;
+  }
   if (p < 0.55) {
     c.globalAlpha = (1 - p / 0.55) * 0.95;
     const g = c.createRadialGradient(cx, cy, 0, cx, cy, env.R * 0.85);
@@ -947,11 +967,16 @@ H.lightningStorm = (c, e, p) => {
   const r = rng(e.seed);
   c.globalCompositeOperation = 'lighter';
   /* 먹구름 */
-  c.globalAlpha = (1 - p) * 0.5;
-  c.fillStyle = '#2a2350';
-  for (let i = 0; i < 7; i++) {
-    const x = env.W * (0.1 + i * 0.14), y = env.H * 0.08 + (r() - 0.5) * 30;
-    c.beginPath(); c.ellipse(x, y, env.W * 0.1, env.H * 0.045, 0, 0, 6.3); c.fill();
+  c.globalAlpha = (1 - p) * 0.75;
+  for (let i = 0; i < 9; i++) {
+    const x = env.W * (-0.05 + i * 0.14), y = env.H * 0.07 + (r() - 0.5) * 18;
+    const rr = env.W * (0.09 + r() * 0.05);
+    const g2 = c.createLinearGradient(0, y - rr * 0.6, 0, y + rr * 0.5);
+    g2.addColorStop(0, '#3d3570'); g2.addColorStop(1, '#150f2e');
+    c.fillStyle = g2;
+    c.beginPath(); c.ellipse(x, y, rr, rr * 0.5, 0, 0, 6.3); c.fill();
+    c.beginPath(); c.ellipse(x - rr * 0.55, y + rr * 0.2, rr * 0.6, rr * 0.4, 0, 0, 6.3); c.fill();
+    c.beginPath(); c.ellipse(x + rr * 0.5, y + rr * 0.24, rr * 0.66, rr * 0.42, 0, 0, 6.3); c.fill();
   }
   for (let b = 0; b < 7; b++) {
     const ang = r() * 6.283;
@@ -959,21 +984,25 @@ H.lightningStorm = (c, e, p) => {
     const ty = env.cy + Math.sin(ang) * env.R * (0.3 + r() * 1);
     const sx = env.cx + (r() - 0.5) * env.R * 0.3, sy = -env.H * 0.05;
     const flick = Math.sin(p * 40 + b) > 0 ? 1 : 0.5;
+    const drawBolt = () => {
+      c.beginPath();
+      c.moveTo(sx, sy);
+      let x = sx, y = sy;
+      const steps = 8;
+      for (let i = 1; i <= steps; i++) {
+        x = lerp(sx, tx, i / steps) + (r() - 0.5) * env.R * 0.36;
+        y = lerp(sy, ty, i / steps);
+        c.lineTo(x, y);
+      }
+      c.stroke();
+    };
+    c.lineJoin = 'round';
+    c.globalAlpha = (1 - p) * flick * 0.3;
+    c.strokeStyle = e.color || '#bde3ff'; c.lineWidth = 26; drawBolt();
+    c.globalAlpha = (1 - p) * flick * 0.65;
+    c.strokeStyle = e.color || '#bde3ff'; c.lineWidth = 11; drawBolt();
     c.globalAlpha = (1 - p) * flick;
-    c.strokeStyle = '#ffffff'; c.lineWidth = 2.4;
-    c.beginPath();
-    let x = sx, y = sy;
-    c.moveTo(x, y);
-    const steps = 7;
-    for (let i = 1; i <= steps; i++) {
-      x = lerp(sx, tx, i / steps) + (r() - 0.5) * env.R * 0.34;
-      y = lerp(sy, ty, i / steps);
-      c.lineTo(x, y);
-    }
-    c.stroke();
-    c.globalAlpha = (1 - p) * flick * 0.5;
-    c.strokeStyle = e.color || '#bde3ff'; c.lineWidth = 9;
-    c.stroke();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 3.4; drawBolt();
   }
   c.globalAlpha = 1;
 };
@@ -1286,18 +1315,25 @@ H.boltCage = (c, e, p) => {
     const y0 = env.cy + Math.sin(a) * env.R * 1.15;
     const x1 = env.cx + Math.cos(a) * env.R * 0.25;
     const y1 = env.cy + Math.sin(a) * env.R * 0.25;
-    c.globalAlpha = (1 - p) * (Math.sin(p * 30 + i) > 0 ? 1 : 0.5);
-    c.strokeStyle = i % 2 ? '#ffffff' : (e.color || '#bde3ff');
-    c.lineWidth = 2.5;
-    c.beginPath();
-    let x = x0, y = y0;
-    c.moveTo(x, y);
-    for (let k = 1; k <= 6; k++) {
-      x = lerp(x0, x1, k / 6) + (r() - 0.5) * env.R * 0.22;
-      y = lerp(y0, y1, k / 6) + (r() - 0.5) * env.R * 0.22;
-      c.lineTo(x, y);
-    }
-    c.stroke();
+    const fl = Math.sin(p * 30 + i) > 0 ? 1 : 0.55;
+    const cage = () => {
+      c.beginPath();
+      c.moveTo(x0, y0);
+      let x = x0, y = y0;
+      for (let k = 1; k <= 7; k++) {
+        x = lerp(x0, x1, k / 7) + (r() - 0.5) * env.R * 0.24;
+        y = lerp(y0, y1, k / 7) + (r() - 0.5) * env.R * 0.24;
+        c.lineTo(x, y);
+      }
+      c.stroke();
+    };
+    c.lineJoin = 'round';
+    c.globalAlpha = (1 - p) * 0.3 * fl;
+    c.strokeStyle = e.color || '#bde3ff'; c.lineWidth = 18; cage();
+    c.globalAlpha = (1 - p) * 0.7 * fl;
+    c.strokeStyle = i % 2 ? '#ffffff' : (e.color || '#bde3ff'); c.lineWidth = 7; cage();
+    c.globalAlpha = (1 - p) * fl;
+    c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; cage();
   }
   c.globalAlpha = 1;
 };
