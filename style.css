@@ -94,8 +94,6 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .stat b.pop{animation:statPop .35s;}
 @keyframes statPop{0%{transform:scale(1)}45%{transform:scale(1.45);color:#ffe98a}100%{transform:scale(1)}}
 #combo.hot{color:#ffd75e;text-shadow:0 0 12px rgba(255,200,60,.7);}
-.combo-meter{height:4px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden;border:1px solid rgba(160,190,255,.1);}
-.combo-meter i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#7fd1ff,#ffcf5c,#ff9dea,#fff3a8);box-shadow:0 0 10px rgba(255,200,90,.7);transition:width .22s cubic-bezier(.2,.9,.2,1);}
 
 /* ---------------- Battle field ---------------- */
 #battle{position:relative;min-height:0;overflow:hidden;}

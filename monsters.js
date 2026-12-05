@@ -485,19 +485,19 @@ function humanBody(c, t, A, o) {
     const dir = i ? 1 : -1;
     const sw = armSwing * (i ? -1 : 1);
     c.save();
-    c.translate(dir * 84, -92);
-    c.rotate(dir * (0.06 + sw));
+    c.translate(dir * 94, -88);
+    c.rotate(dir * (0.2 + sw));
     c.lineCap = 'round';
     c.beginPath();
-    c.moveTo(0, 0); c.quadraticCurveTo(dir * 16, 60, dir * 4, 112);
+    c.moveTo(0, 0); c.quadraticCurveTo(dir * 30, 62, dir * 30, 116);
     c.strokeStyle = A.edge; c.lineWidth = 40; c.stroke();
     c.strokeStyle = A.body2; c.lineWidth = 32; c.stroke();
     c.strokeStyle = A.body; c.lineWidth = 20; c.stroke();
     /* 주먹 */
     c.fillStyle = A.body; c.strokeStyle = A.edge; c.lineWidth = 5;
-    c.beginPath(); c.ellipse(dir * 4, 118, 25, 21, 0, 0, TAU); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(dir * 30, 122, 25, 21, 0, 0, TAU); c.fill(); c.stroke();
     c.strokeStyle = rgba(A.edge, 0.55); c.lineWidth = 2.5;
-    c.beginPath(); c.moveTo(dir * 4 - 14, 108); c.lineTo(dir * 4 + 12, 108); c.stroke();
+    c.beginPath(); c.moveTo(dir * 30 - 14, 112); c.lineTo(dir * 30 + 12, 112); c.stroke();
     c.restore();
   }
 
@@ -524,8 +524,10 @@ function humanBody(c, t, A, o) {
   c.closePath();
   c.fillStyle = rgba(A.body2, 0.5); c.fill();
   c.strokeStyle = rgba(A.edge, 0.7); c.lineWidth = 3.5; c.stroke();
-  c.strokeStyle = rgba(A.glow, 0.4); c.lineWidth = 2;
-  c.beginPath(); c.moveTo(-34, -74); c.lineTo(-24, -8); c.moveTo(34, -74); c.lineTo(24, -8); c.stroke();
+  c.strokeStyle = rgba(A.edge, 0.45); c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(0, -100); c.lineTo(0, 8); c.stroke();
+  c.fillStyle = rgba(A.glow, 0.55);
+  c.beginPath(); c.arc(0, -56, 6, 0, TAU); c.fill();
 
   /* 허리 벨트 */
   c.fillStyle = shade(A.body2, -0.2);
@@ -559,11 +561,11 @@ function humanBody(c, t, A, o) {
   /* 머리 */
   const headY = o.headY === undefined ? -164 : o.headY;
   c.beginPath();
-  c.moveTo(-58, headY + 6);
-  c.quadraticCurveTo(-62, headY - 54, 0, headY - 56);
-  c.quadraticCurveTo(62, headY - 54, 58, headY + 6);
-  c.quadraticCurveTo(48, headY + 54, 0, headY + 56);
-  c.quadraticCurveTo(-48, headY + 54, -58, headY + 6);
+  c.moveTo(-62, headY + 4);
+  c.quadraticCurveTo(-66, headY - 56, 0, headY - 58);
+  c.quadraticCurveTo(66, headY - 56, 62, headY + 4);
+  c.quadraticCurveTo(52, headY + 56, 0, headY + 58);
+  c.quadraticCurveTo(-52, headY + 56, -62, headY + 4);
   c.closePath();
   c.fillStyle = grad(c, headY - 56, headY + 56, shade(A.body, 0.2), A.body2);
   c.fill();

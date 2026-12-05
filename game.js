@@ -358,7 +358,6 @@ const modeBtn = $('modeBtn'), modeModal = $('modeModal'), modeIcon = $('modeIcon
 const startScreen = $('startScreen'), startBtn = $('startBtn');
 const muteBtn = $('muteBtn');
 const tierHint = $('tierHint');
-const comboBar = $('comboBar');
 
 /* ---------------- 상태 ---------------- */
 const S = {
@@ -871,7 +870,6 @@ function updateHud() {
   hudKills.textContent = S.kills;
   hudBest.textContent = S.bestCombo;
   hudCombo.classList.toggle('hot', S.combo >= 10);
-  if (comboBar) comboBar.style.width = Math.min(100, (S.combo / 26) * 100).toFixed(0) + '%';
   const m = S.monster;
   if (m) {
     const ratio = clamp(m.hp / m.maxHp);
