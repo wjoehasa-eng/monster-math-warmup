@@ -832,9 +832,9 @@ H.sandStorm = (c, e, p) => {
     const a = a0 + p * (3 + r() * 4.5), d = d0 * (0.5 + easeOut(p) * 1.15);
     const x = env.cx + Math.cos(a) * d;
     const y = env.cy + Math.sin(a) * d * 0.55 - p * env.R * 0.35;
-    const s = 0.8 + r() * 2.8;
-    c.globalAlpha = (1 - p) * 0.95;
-    c.fillStyle = i % 6 ? '#f1d49b' : '#fff6da';
+    const s = 0.7 + r() * 2.4;
+    c.globalAlpha = (1 - p) * 0.6;
+    c.fillStyle = i % 6 ? '#e8c48a' : '#ffe9bd';
     c.beginPath(); c.arc(x, y, s, 0, 6.3); c.fill();
   }
   for (let k = 0; k < 6; k++) {
@@ -868,8 +868,8 @@ H.sandPillar = (c, e, p) => {
       const y = ground - f * h;
       const rr = w * (1.05 - f * 0.55);
       const xx = x + Math.sin(f * 9 + p * 5 + i) * (8 + f * 14) + sway * f;
-      c.globalAlpha = (1 - p * 0.8) * (0.42 - f * 0.18);
-      c.fillStyle = f < 0.55 ? '#e8c48a' : '#fff2cf';
+      c.globalAlpha = (1 - p * 0.8) * (0.3 - f * 0.12);
+      c.fillStyle = f < 0.6 ? '#d9a86a' : '#ffe9bd';
       c.beginPath(); c.ellipse(xx, y, rr, rr * 0.62, 0, 0, 6.3); c.fill();
     }
     /* 흩날리는 알갱이 */
@@ -1236,7 +1236,7 @@ H.supernova = (c, e, p) => {
   const cx = env.cx, cy = env.cy;
   const R = env.R * (0.25 + easeOut(Math.min(1, p * 1.6)) * 3.2);
   c.globalCompositeOperation = 'lighter';
-  c.globalAlpha = (1 - p) * 0.95;
+  c.globalAlpha = (1 - p) * 0.75;
   const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 0.55);
   g.addColorStop(0, '#ffffff');
   g.addColorStop(0.35, e.color || '#fff3c0');
