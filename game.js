@@ -1474,6 +1474,15 @@ window.MMW = {
     showBanner(tech, false);
     return tech.name;
   },
+  castId(id) {
+    if (!S.started) return null;
+    const tech = TECHNIQUES.find((t) => t.id === id);
+    if (!tech) return null;
+    castFx(tech);
+    Sound.tech(tech, TIERS.findIndex((t) => t.key === tech.tier));
+    showBanner(tech, false);
+    return tech.name;
+  },
   fxList() { return MMWFX.kinds(); },
   pause(v) { S.paused = v !== false; return S.paused; }
 };
