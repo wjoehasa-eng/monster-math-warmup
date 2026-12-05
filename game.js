@@ -338,6 +338,8 @@ const Sound = {
 const $ = (id) => document.getElementById(id);
 const canvas = $('stageCanvas');
 const ctx = canvas.getContext('2d');
+const bgCanvas = $('bgCanvas');
+const bgctx = bgCanvas.getContext('2d');
 const battleEl = $('battle');
 const padEl = $('pad');
 const questionEl = $('question');
@@ -376,7 +378,7 @@ const S = {
   power: 0,
   flashA: 0, flashColor: '#ffffff',
   muted: false,
-  quality: 1, trail: true,
+  quality: 1, trail: true, trailFade: 0, trailDirty: false, paused: false,
   slow: 0,
   lastTech: null
 };
@@ -432,9 +434,14 @@ function makeMonster(stage, forcedId) {
 function resizeCanvas() {
   const w = Math.max(1, canvas.clientWidth);
   const h = Math.max(1, canvas.clientHeight);
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  /* 화면이 크면 픽셀 수를 제한해 프레임을 지킨다 */
+  const maxPx = 2200000;
+  let ratio = Math.min(window.devicePixelRatio || 1, 2);
+  if (w * h * ratio * ratio > maxPx) ratio = Math.max(0.75, Math.sqrt(maxPx / (w * h)));
+  dpr = ratio;
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
+  bgCanvas.width = canvas.width; bgCanvas.height = canvas.height;
   buf.width = canvas.width; buf.height = canvas.height;
   trailCv.width = Math.max(1, Math.round(canvas.width * 0.5));
   trailCv.height = Math.max(1, Math.round(canvas.height * 0.5));
@@ -444,6 +451,8 @@ function resizeCanvas() {
   env.R = Math.min(w * 0.30, h * 0.33);
   env.q = S.quality;
   FXM.setEnv(env);
+  bgKey = '';
+  ensureBackdrop(S.monster ? S.monster.family : 'slime');
 }
 
 /* 괴물 그림의 세로 범위(머리끝 -250 ~ 발끝 +210)를 화면에 꽉 차게 맞춘다 */
@@ -455,7 +464,8 @@ function monsterScale(m) {
 /* ---------------- 배경 ---------------- */
 function hash(i) { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); }
 
-function drawBackground(c, t, pal, power, tint) {
+let bgKey = '';
+function paintBackdropBase(c, pal) {
   const g = c.createLinearGradient(0, 0, 0, env.H);
   g.addColorStop(0, pal.sky[0]);
   g.addColorStop(0.62, pal.sky[1]);
@@ -479,6 +489,42 @@ function drawBackground(c, t, pal, power, tint) {
   c.beginPath(); c.arc(env.W * 0.82, env.H * 0.16, env.H * 0.09, 0, 6.3); c.fill();
   c.restore();
 
+  /* 원경 실루엣 */
+  c.save();
+  c.globalAlpha = 0.55;
+  c.fillStyle = pal.ground;
+  const baseY = env.H * 0.86;
+  c.beginPath();
+  c.moveTo(0, env.H);
+  c.lineTo(0, baseY + 20);
+  for (let x = 0; x <= env.W; x += 40) {
+    const hh = 26 + Math.sin(x * 0.02 + 1) * 22 + Math.sin(x * 0.006 + 2) * 30;
+    c.lineTo(x, baseY - hh);
+  }
+  c.lineTo(env.W, env.H);
+  c.closePath();
+  c.fill();
+  c.restore();
+
+  /* 바닥 */
+  const gg = c.createLinearGradient(0, env.H * 0.82, 0, env.H);
+  gg.addColorStop(0, 'rgba(0,0,0,0)');
+  gg.addColorStop(1, pal.ground);
+  c.fillStyle = gg;
+  c.fillRect(0, env.H * 0.82, env.W, env.H * 0.18);
+}
+
+function ensureBackdrop(family) {
+  const fam = ART.BACKDROPS[family] ? family : 'slime';
+  const key = fam + '|' + canvas.width + 'x' + canvas.height;
+  if (key === bgKey) return;
+  bgKey = key;
+  bgctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  bgctx.clearRect(0, 0, env.W, env.H);
+  paintBackdropBase(bgctx, ART.BACKDROPS[fam]);
+}
+
+function drawBackgroundDynamic(c, t, pal, power, tint) {
   /* 콤보가 높으면 우주로 변한다 */
   if (power > 0.55) {
     const k = clamp((power - 0.55) / 0.45);
@@ -491,7 +537,6 @@ function drawBackground(c, t, pal, power, tint) {
       c.fillStyle = i % 5 ? '#ffffff' : '#c8b8ff';
       c.beginPath(); c.arc(x, y, 0.6 + hash(i + 7) * 1.9, 0, 6.3); c.fill();
     }
-    /* 성운 */
     for (let i = 0; i < 3; i++) {
       const nx = env.W * (0.2 + i * 0.3) + Math.sin(t * 0.2 + i) * 30;
       const ny = env.H * (0.16 + i * 0.12);
@@ -501,9 +546,8 @@ function drawBackground(c, t, pal, power, tint) {
       c.fillStyle = ng;
       c.beginPath(); c.arc(nx, ny, env.W * 0.28, 0, 6.3); c.fill();
     }
-    /* 멀리 떠 있는 행성 */
     c.globalAlpha = k * 0.85;
-    const px = env.W * 0.16, py = env.H * 0.22, pr = env.H * 0.075;
+    const px = env.W * 0.16, py = env.H * 0.22, pr = Math.min(env.H * 0.075, env.W * 0.06);
     const pg = c.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.2, px, py, pr);
     pg.addColorStop(0, '#d8c8ff'); pg.addColorStop(0.7, '#7a5fd0'); pg.addColorStop(1, '#2a1a5a');
     c.fillStyle = pg;
@@ -548,51 +592,41 @@ function drawBackground(c, t, pal, power, tint) {
     c.beginPath(); c.arc(x + Math.sin(t * 0.7 + i) * 8, y, r, 0, 6.3); c.fill();
   }
   c.restore();
-
-  /* 원경 실루엣 */
-  c.save();
-  c.globalAlpha = 0.55;
-  c.fillStyle = pal.ground;
-  const baseY = env.H * 0.86;
-  c.beginPath();
-  c.moveTo(0, env.H);
-  c.lineTo(0, baseY + 20);
-  for (let x = 0; x <= env.W; x += 40) {
-    const hh = 26 + Math.sin(x * 0.02 + 1) * 22 + Math.sin(x * 0.006 + 2) * 30;
-    c.lineTo(x, baseY - hh);
-  }
-  c.lineTo(env.W, env.H);
-  c.closePath();
-  c.fill();
-  c.restore();
-
-  /* 바닥 */
-  const gg = c.createLinearGradient(0, env.H * 0.82, 0, env.H);
-  gg.addColorStop(0, 'rgba(0,0,0,0)');
-  gg.addColorStop(1, pal.ground);
-  c.fillStyle = gg;
-  c.fillRect(0, env.H * 0.82, env.W, env.H * 0.18);
 }
 
 /* ---------------- 렌더 루프 ---------------- */
 let lastFrame = 0;
 let slowFrames = 0;
+let fastFrames = 0;
 
 function frame(now) {
   const raw = lastFrame ? Math.min(64, now - lastFrame) : 16;
   lastFrame = now;
   let dt = raw;
+  if (S.paused) dt = 0;
   if (S.hitstop > 0) { S.hitstop -= raw; dt = raw * 0.18; }
   S.t += dt / 1000;
 
   /* 자동 품질 조절 */
-  slowFrames = raw > 34 ? slowFrames + 1 : Math.max(0, slowFrames - 0.5);
-  if (slowFrames > 40 && S.quality > 0.62) {
-    S.quality = Math.max(0.62, S.quality - 0.14);
-    S.trail = S.quality > 0.7;
+  slowFrames = raw > 34 ? slowFrames + 1 : Math.max(0, slowFrames - 0.6);
+  if (slowFrames > 34 && S.quality > 0.6) {
+    S.quality = Math.max(0.6, S.quality - 0.12);
+    S.trail = S.quality > 0.72;
     env.q = S.quality;
     FXM.setEnv(env);
     slowFrames = 0;
+    fastFrames = 0;
+  } else if (raw < 22) {
+    fastFrames++;
+    if (fastFrames > 260 && S.quality < 1) {
+      S.quality = Math.min(1, S.quality + 0.1);
+      S.trail = true;
+      env.q = S.quality;
+      FXM.setEnv(env);
+      fastFrames = 0;
+    }
+  } else {
+    fastFrames = 0;
   }
 
   if (canvas.clientWidth !== Math.round(env.W) || canvas.clientHeight !== Math.round(env.H)) {
@@ -605,11 +639,13 @@ function frame(now) {
   const targetPower = clamp(S.combo / 26);
   S.power += (targetPower - S.power) * Math.min(1, dt / 260);
 
+  ensureBackdrop(m ? m.family : 'slime');
+
   const c = ctx;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, env.W, env.H);
 
-  drawBackground(c, S.t, pal, S.power, tint);
+  drawBackgroundDynamic(c, S.t, pal, S.power, tint);
 
   let shakeX = 0, shakeY = 0;
   if (S.shake > 0.2) {
@@ -673,11 +709,15 @@ function frame(now) {
     const bob = Math.sin(S.t * 1.7 + m.bob) * 4;
     const dieK = easeIn(m.death);
 
-    bctx.setTransform(1, 0, 0, 1, 0, 0);
-    bctx.clearRect(0, 0, buf.width, buf.height);
+    /* 괴물만 담는 작은 버퍼 (전체 화면 버퍼는 느리다) */
+    const bw = Math.min(canvas.width, Math.max(64, Math.round(520 * scale * dpr)));
+    const bh = Math.min(canvas.height, Math.max(64, Math.round(560 * scale * dpr)));
+    if (buf.width !== bw || buf.height !== bh) { buf.width = bw; buf.height = bh; }
+    const bcw = bw / dpr, bch = bh / dpr;
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bctx.clearRect(0, 0, bcw, bch);
     bctx.save();
-    bctx.translate(env.cx - m.knock * 18 * scale, env.cy + bob + dieK * 26);
+    bctx.translate(bcw / 2, bch / 2 + 20 * scale);
     bctx.scale(
       scale * (1 + m.squash * 0.09) * (1 + dieK * 0.2) * (0.6 + enterEase * 0.4),
       scale * (1 - m.squash * 0.11) * (1 - dieK * 0.1) * (0.6 + enterEase * 0.4)
@@ -687,11 +727,11 @@ function frame(now) {
     if (m.flash > 0.02) {
       bctx.globalCompositeOperation = 'source-atop';
       bctx.fillStyle = 'rgba(255,255,255,' + (m.flash * 0.95) + ')';
-      bctx.fillRect(-env.W, -env.H, env.W * 2, env.H * 2);
+      bctx.fillRect(-bcw, -bch, bcw * 2, bch * 2);
       bctx.globalCompositeOperation = 'source-over';
     }
     bctx.restore();
-    c.drawImage(buf, 0, 0, env.W, env.H);
+    c.drawImage(buf, env.cx - bcw / 2 - m.knock * 18 * scale, env.cy - bch / 2 + 20 * scale + bob + dieK * 26, bcw, bch);
 
     /* 괴물 이름표 배지 */
     if (m.boss) {
@@ -713,8 +753,10 @@ function frame(now) {
     if (e.t >= e.life) effects.splice(i, 1);
   }
 
-  /* 잔상 트레일 */
-  if (S.trail) {
+  /* 잔상 트레일 (이펙트가 있을 때만) */
+  if (effects.length) S.trailFade = 8;
+  if (S.trail && S.trailFade > 0) {
+    S.trailFade--;
     const tw = trailCv.width, th = trailCv.height;
     tctx.setTransform(1, 0, 0, 1, 0, 0);
     tctx.globalCompositeOperation = 'destination-out';
@@ -737,7 +779,12 @@ function frame(now) {
     c.globalAlpha = 0.62;
     c.drawImage(trailCv, 0, 0, env.W, env.H);
     c.restore();
+  } else if (S.trailFade <= 0 && S.trailDirty) {
+    tctx.setTransform(1, 0, 0, 1, 0, 0);
+    tctx.clearRect(0, 0, trailCv.width, trailCv.height);
+    S.trailDirty = false;
   }
+  if (effects.length) S.trailDirty = true;
 
   /* 이펙트 본체 */
   FXM.setEnv(env);
@@ -770,15 +817,6 @@ function frame(now) {
     c.restore();
     S.flashA *= Math.pow(0.002, dt / 1000);
   }
-
-  /* 비네트 */
-  c.save();
-  const vg = c.createRadialGradient(env.cx, env.cy, env.R * 0.8, env.cx, env.cy, env.H * 0.85);
-  vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, 'rgba(0,0,0,0.55)');
-  c.fillStyle = vg;
-  c.fillRect(0, 0, env.W, env.H);
-  c.restore();
 
   c.restore();
   requestAnimationFrame(frame);
@@ -1431,7 +1469,8 @@ window.MMW = {
     showBanner(tech, false);
     return tech.name;
   },
-  fxList() { return MMWFX.kinds(); }
+  fxList() { return MMWFX.kinds(); },
+  pause(v) { S.paused = v !== false; return S.paused; }
 };
 
 init();
