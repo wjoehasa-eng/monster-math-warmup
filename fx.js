@@ -855,30 +855,36 @@ H.sandStorm = (c, e, p) => {
 
 H.sandPillar = (c, e, p) => {
   const r = rng(e.seed), n = e.n || 5;
-  const ground = env.cy + env.R * 1.1;
+  const ground = env.cy + env.R * 1.08;
   c.globalCompositeOperation = 'lighter';
   for (let i = 0; i < n; i++) {
-    const x = env.cx + (i - (n - 1) / 2) * env.R * 0.34 + (r() - 0.5) * 12;
-    const h = env.R * (1.1 + r() * 0.7) * easeOut(Math.min(1, p * 2.2));
-    const w = env.R * 0.14;
-    const g = c.createLinearGradient(x, ground, x, ground - h);
-    g.addColorStop(0, 'rgba(255,224,160,.95)');
-    g.addColorStop(1, 'rgba(210,160,90,0)');
-    c.globalAlpha = (1 - p * 0.7);
-    c.fillStyle = g;
-    c.beginPath();
-    c.moveTo(x - w, ground);
-    c.quadraticCurveTo(x - w * 1.5, ground - h * 0.6, x, ground - h);
-    c.quadraticCurveTo(x + w * 1.5, ground - h * 0.6, x + w, ground);
-    c.closePath(); c.fill();
-    for (let k = 0; k < 8; k++) {
+    const x = env.cx + (i - (n - 1) / 2) * env.R * 0.32 + (r() - 0.5) * 14;
+    const h = env.R * (1.05 + r() * 0.6) * easeOut(Math.min(1, p * 2.1));
+    const w = env.R * (0.07 + r() * 0.03);
+    const sway = Math.sin(p * 6 + i) * 10;
+    /* 모래가 소용돌이치며 솟는 기둥 */
+    for (let k = 0; k < 16; k++) {
+      const f = k / 16;
+      const y = ground - f * h;
+      const rr = w * (1.05 - f * 0.55);
+      const xx = x + Math.sin(f * 9 + p * 5 + i) * (8 + f * 14) + sway * f;
+      c.globalAlpha = (1 - p * 0.8) * (0.42 - f * 0.18);
+      c.fillStyle = f < 0.55 ? '#e8c48a' : '#fff2cf';
+      c.beginPath(); c.ellipse(xx, y, rr, rr * 0.62, 0, 0, 6.3); c.fill();
+    }
+    /* 흩날리는 알갱이 */
+    for (let k = 0; k < 12; k++) {
       const f = r();
-      c.globalAlpha = (1 - p) * 0.85 * (1 - f);
-      c.fillStyle = '#fff2cf';
+      c.globalAlpha = (1 - p) * 0.85 * (1 - f * 0.6);
+      c.fillStyle = k % 3 ? '#f6dda6' : '#fff6dc';
       c.beginPath();
-      c.arc(x + (r() - 0.5) * w * 3, ground - h * f - p * env.R * 0.5, 1 + r() * 2, 0, 6.3);
+      c.arc(x + (r() - 0.5) * w * 5 + Math.sin(f * 12 + p * 8) * 16, ground - f * h * 1.05, 1 + r() * 2, 0, 6.3);
       c.fill();
     }
+    /* 바닥의 모래 먼지 */
+    c.globalAlpha = (1 - p) * 0.3;
+    c.fillStyle = '#ffe9bd';
+    c.beginPath(); c.ellipse(x, ground, w * 5, w * 1.2, 0, 0, 6.3); c.fill();
   }
   c.globalAlpha = 1;
 };
@@ -1285,10 +1291,10 @@ H.tornado = (c, e, p) => {
   const r = rng(e.seed);
   c.globalCompositeOperation = 'lighter';
   const top = env.cy - env.R * 1.2, bot = env.cy + env.R * 1.1;
-  for (let k = 0; k < 5; k++) {
-    c.globalAlpha = (1 - p) * 0.5;
-    c.strokeStyle = k % 2 ? (e.color || '#cfe9ff') : '#ffffff';
-    c.lineWidth = 3 + k;
+  for (let k = 0; k < 6; k++) {
+    c.globalAlpha = (1 - p) * 0.22;
+    c.strokeStyle = e.color || '#cfe9ff';
+    c.lineWidth = 10 + k * 3;
     c.beginPath();
     for (let i = 0; i <= 34; i++) {
       const f = i / 34;
