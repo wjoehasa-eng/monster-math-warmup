@@ -462,6 +462,10 @@ function monsterScale(m) {
 }
 
 /* ---------------- 배경 ---------------- */
+function rgbaHex(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
 function hash(i) { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); }
 
 let bgKey = '';
@@ -559,7 +563,7 @@ function drawBackgroundDynamic(c, t, pal, power, tint) {
 
   /* 콤보가 높으면 아래에서 불이 타오른다 */
   if (power > 0.22) {
-    const k = clamp((power - 0.22) / 0.5);
+    const k = clamp((power - 0.22) / 0.5) * (1 - clamp((power - 0.72) / 0.24));
     c.save();
     c.globalCompositeOperation = 'lighter';
     const fg = c.createLinearGradient(0, env.H, 0, env.H * 0.55);
@@ -681,9 +685,10 @@ function frame(now) {
       c.globalCompositeOperation = 'lighter';
       c.globalAlpha = 0.5 * S.power;
       const ar = env.R * (1.15 + Math.sin(S.t * 2) * 0.05);
-      const ag = c.createRadialGradient(env.cx, env.cy, ar * 0.4, env.cx, env.cy, ar * 1.5);
-      ag.addColorStop(0, 'rgba(255,180,80,0)');
-      ag.addColorStop(0.6, tint + '');
+      const ag = c.createRadialGradient(env.cx, env.cy, ar * 0.25, env.cx, env.cy, ar * 1.55);
+      ag.addColorStop(0, rgbaHex(tint, 0.05));
+      ag.addColorStop(0.45, rgbaHex(tint, 0.10 * S.power));
+      ag.addColorStop(0.75, rgbaHex('#ffb050', 0.06 * S.power));
       ag.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = ag;
       c.beginPath(); c.arc(env.cx, env.cy, ar * 1.5, 0, 6.3); c.fill();

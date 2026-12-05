@@ -544,10 +544,10 @@ F.slime = {
     c.beginPath(); c.arc(-w * 0.3, -h * 0.72, w * 1.05, 0, TAU); c.fill();
     c.globalAlpha = 1;
     /* 방울 */
-    c.fillStyle = rgba(A.glow, 0.5);
+    c.fillStyle = rgba(A.glow, 0.28);
     for (let i = 0; i < 3; i++) {
       c.beginPath();
-      c.ellipse(-72 + i * 70, 96 + Math.sin(t * 2 + i) * 5, 10, 14, 0, 0, TAU); c.fill();
+      c.ellipse(-66 + i * 66, 100 + Math.sin(t * 2 + i) * 4, 7, 10, 0, 0, TAU); c.fill();
     }
     c.restore();
 
@@ -935,27 +935,27 @@ F.robot = {
       c.beginPath(); c.arc(i * 62, -92, 5, 0, TAU); c.fill();
     }
     /* 머리 */
-    c.fillStyle = grad(c, -190, -110, shade(A.body, 0.18), A.body2);
+    c.fillStyle = grad(c, -182, -104, shade(A.body, 0.18), A.body2);
     c.beginPath();
-    c.moveTo(-58, -186); c.lineTo(58, -186); c.lineTo(66, -120); c.lineTo(-66, -120); c.closePath();
+    c.moveTo(-58, -178); c.lineTo(58, -178); c.lineTo(66, -106); c.lineTo(-66, -106); c.closePath();
     c.fill(); c.stroke();
     /* 바이저 */
     c.fillStyle = '#071018';
-    c.fillRect(-48, -168, 96, 32);
+    c.fillRect(-48, -162, 96, 32);
     c.save(); c.globalCompositeOperation = 'lighter';
     c.fillStyle = A.eye; c.shadowColor = A.eye; c.shadowBlur = 18;
     const bw = 26 * (0.4 + Math.abs(Math.sin(t * 2)) * 0.9);
-    c.fillRect(-bw, -160, bw * 2, 15);
+    c.fillRect(-bw, -154, bw * 2, 15);
     c.restore();
     /* 안테나 */
     c.strokeStyle = A.body2; c.lineWidth = 5;
-    c.beginPath(); c.moveTo(0, -186); c.lineTo(0, -222); c.stroke();
+    c.beginPath(); c.moveTo(0, -178); c.lineTo(0, -202); c.stroke();
     c.save(); c.globalCompositeOperation = 'lighter';
     c.fillStyle = A.eye; c.shadowColor = A.eye; c.shadowBlur = 16;
-    c.beginPath(); c.arc(0, -228, 8 + Math.sin(t * 5) * 2, 0, TAU); c.fill();
+    c.beginPath(); c.arc(0, -208, 8 + Math.sin(t * 5) * 2, 0, TAU); c.fill();
     c.restore();
-    if (o.c) crown(c, 0, -232, 80, 34, A);
-    horns(c, o.h, -212, 47, 24, A, t);
+    if (o.c) crown(c, 0, -212, 80, 34, A);
+    horns(c, o.h, -196, 47, 24, A, t);
     c.restore();
     sandMark(c, o, t, A, 170, 210);
   }
