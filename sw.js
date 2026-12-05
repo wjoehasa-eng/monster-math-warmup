@@ -1,6 +1,7 @@
-/* 오프라인에서도 바로 열리도록 하는 최소 캐시 서비스워커 */
-const CACHE = 'mmw-v1';
-const ASSETS = ['./', './index.html', './style.css', './game.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+/* 오프라인에서도 열리도록 하는 최소 캐시 서비스워커 (온라인일 때는 항상 최신 파일) */
+const CACHE = 'mmw-v2';
+/* CSS/JS는 첫 방문 때 자동으로 캐시된다(버전 쿼리가 붙기 때문) */
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -10,11 +11,23 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
+
+function networkFirst(req, fallbackUrl) {
+  return fetch(req)
+    .then((res) => {
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+      }
+      return res;
+    })
+    .catch(() => caches.match(req).then((hit) => hit || (fallbackUrl ? caches.match(fallbackUrl) : undefined)));
+}
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -23,21 +36,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
-        return res;
-      }).catch(() => caches.match('./index.html'))
-    );
+    event.respondWith(networkFirst(req, './index.html'));
     return;
   }
-
-  event.respondWith(
-    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
-      return res;
-    }))
-  );
+  event.respondWith(networkFirst(req));
 });
