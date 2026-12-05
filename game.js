@@ -18,7 +18,13 @@ window.addEventListener('unhandledrejection', (e) => {
 /* ---------------- 상수 ---------------- */
 const A_MIN = 1, A_MAX = 9, B_MIN = 1, B_MAX = 5;
 const SAVE_KEY = 'mmw.save.v1';
-const PAD_MIN = 2, PAD_MAX = 14;
+const PAD_MIN = 0, PAD_MAX = 14;
+
+const MODES = {
+  add: { key: 'add', icon: '➕', short: '덧셈', label: '더하기' },
+  sub: { key: 'sub', icon: '➖', short: '뺄셈', label: '빼기' },
+  mix: { key: 'mix', icon: '⚡', short: '섞어', label: '섞어 풀기' }
+};
 
 const TIERS = [
   { key: 'basic',    name: '기본',   min: 1,  max: 2,   color: '#c9d6ee', dmg: 10 },
@@ -150,7 +156,7 @@ function rng(seed) {
 
 /* ---------------- 저장 ---------------- */
 const Save = {
-  data: { bestCombo: 0, kills: 0, unlocked: [], muted: false },
+  data: { bestCombo: 0, kills: 0, unlocked: [], muted: false, mode: 'add' },
   load() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
@@ -160,6 +166,7 @@ const Save = {
         this.data.kills = Number(o.kills) || 0;
         this.data.unlocked = Array.isArray(o.unlocked) ? o.unlocked.filter((x) => typeof x === 'string') : [];
         this.data.muted = !!o.muted;
+        this.data.mode = MODES[o.mode] ? o.mode : 'add';
       }
     } catch (err) { /* 저장된 기록이 없거나 깨져도 게임은 그대로 시작 */ }
   },
@@ -294,7 +301,7 @@ const ctx = canvas.getContext('2d');
 const battleEl = $('battle');
 const padEl = $('pad');
 const questionEl = $('question');
-const qaEl = $('qa'), qbEl = $('qb'), qansEl = $('qans');
+const qaEl = $('qa'), qbEl = $('qb'), qopEl = $('qop'), qansEl = $('qans');
 const bannerEl = $('banner');
 const toastEl = $('toast');
 const popsEl = $('pops');
@@ -303,6 +310,7 @@ const hpFill = $('hpFill'), hpText = $('hpText');
 const stageEl = $('stage'), mnameEl = $('mname');
 const codexCountEl = $('codexCount'), codexTitleCountEl = $('codexTitleCount');
 const codexBtn = $('codexBtn'), codexModal = $('codexModal'), codexListEl = $('codexList');
+const modeBtn = $('modeBtn'), modeModal = $('modeModal'), modeIcon = $('modeIcon'), modeName = $('modeName');
 const startScreen = $('startScreen'), startBtn = $('startBtn');
 const muteBtn = $('muteBtn');
 const tierHint = $('tierHint');
@@ -311,7 +319,8 @@ const tierHint = $('tierHint');
 const S = {
   started: false, busy: false,
   stage: 1, kills: 0, combo: 0, bestCombo: 0,
-  cur: { a: 1, b: 1 },
+  mode: 'add',
+  cur: { a: 1, b: 1, op: '+', answer: 2 },
   lastProblem: '',
   lastTechId: null,
   unlocked: new Set(),
@@ -1257,12 +1266,12 @@ function drawGolem(c, t) {
   // 가슴 용암 균열
   c.save();
   c.globalCompositeOperation = 'lighter';
-  const gl = c.createRadialGradient(0, -4, 4, 0, -4, 70);
-  gl.addColorStop(0, 'rgba(255,205,110,.95)');
-  gl.addColorStop(0.45, 'rgba(255,140,50,.55)');
+  const gl = c.createRadialGradient(0, -4, 4, 0, -4, 62);
+  gl.addColorStop(0, 'rgba(255,205,110,.62)');
+  gl.addColorStop(0.45, 'rgba(255,140,50,.4)');
   gl.addColorStop(1, 'rgba(255,120,30,0)');
   c.fillStyle = gl;
-  c.beginPath(); c.arc(0, -4, 70, 0, 6.3); c.fill();
+  c.beginPath(); c.arc(0, -4, 62, 0, 6.3); c.fill();
   c.strokeStyle = '#ffcf7a'; c.lineWidth = 4; c.lineCap = 'round';
   c.beginPath();
   c.moveTo(-16, -54); c.lineTo(-4, -18); c.lineTo(-20, 6); c.lineTo(-2, 34);
@@ -1278,14 +1287,13 @@ function drawGolem(c, t) {
   // 머리
   rockPath(c, 0, -162, 124, 112, '#9caabd', '#1b2130');
   c.save();
-  c.globalCompositeOperation = 'lighter';
-  c.shadowColor = '#ffae2e'; c.shadowBlur = 20;
-  c.fillStyle = '#ffd75e';
-  c.save(); c.translate(-26, -172); c.rotate(-0.25);
-  c.beginPath(); c.ellipse(0, 0, 16, 7 * blink, 0, 0, 6.3); c.fill(); c.restore();
-  c.save(); c.translate(26, -172); c.rotate(0.25);
-  c.beginPath(); c.ellipse(0, 0, 16, 7 * blink, 0, 0, 6.3); c.fill(); c.restore();
+  c.shadowColor = '#ffae2e'; c.shadowBlur = 18;
+  c.fillStyle = 'rgba(255,170,40,.55)';
+  c.beginPath(); c.ellipse(-26, -172, 20, 11 * blink, -0.18, 0, 6.3); c.fill();
+  c.beginPath(); c.ellipse(26, -172, 20, 11 * blink, 0.18, 0, 6.3); c.fill();
   c.restore();
+  drawEye(c, -26, -172, 15, 12, '#ff9f1a', '#1b2130', blink);
+  drawEye(c, 26, -172, 15, 12, '#ff9f1a', '#1b2130', blink);
   // 입(갈라진 바위)
   c.fillStyle = '#1b2130';
   c.beginPath();
@@ -1295,80 +1303,142 @@ function drawGolem(c, t) {
 }
 
 function drawDragon(c, t) {
-  const flap = Math.sin(t * 2.4);
+  const flap = Math.sin(t * 2.2);
   const blink = (t % 4.8) > 4.65 ? 0.15 : 1;
+
+  // 꼬리
+  c.save();
+  c.lineCap = 'round';
+  c.strokeStyle = '#0a2350'; c.lineWidth = 30;
+  c.beginPath();
+  c.moveTo(12, 130);
+  c.quadraticCurveTo(86, 172, 128 + Math.sin(t * 1.5) * 10, 116 + Math.cos(t * 1.5) * 8);
+  c.stroke();
+  c.strokeStyle = '#2f7ad6'; c.lineWidth = 18; c.stroke();
+  c.strokeStyle = '#7fd0ff'; c.lineWidth = 6; c.stroke();
+  c.restore();
+
+  // 날개
   const wing = (dir) => {
     c.save();
-    c.translate(dir * 34, -46);
-    c.rotate(dir * (0.22 + flap * 0.24));
+    c.translate(dir * 48, -26);
+    c.rotate(dir * (0.14 + flap * 0.2));
     c.scale(dir, 1);
-    c.fillStyle = '#1e5aa8';
-    c.strokeStyle = '#0c2a55'; c.lineWidth = 6;
+    c.fillStyle = '#1f5da8';
+    c.strokeStyle = '#0a2350'; c.lineWidth = 7;
     c.beginPath();
     c.moveTo(0, 0);
-    c.lineTo(120, -30);
-    c.lineTo(96, 30);
-    c.lineTo(124, 62);
-    c.lineTo(56, 66);
-    c.lineTo(60, 106);
-    c.lineTo(0, 62);
+    c.quadraticCurveTo(64, -74, 146, -58);
+    c.lineTo(114, 2);
+    c.lineTo(148, 44);
+    c.lineTo(88, 54);
+    c.lineTo(96, 98);
+    c.lineTo(28, 64);
+    c.lineTo(0, 44);
     c.closePath();
     c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(130,205,255,.45)'; c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(6, 6); c.lineTo(136, -54);
+    c.moveTo(6, 12); c.lineTo(116, 46);
+    c.stroke();
     c.restore();
   };
   wing(-1); wing(1);
 
-  c.beginPath(); c.ellipse(0, 66, 74, 92, 0, 0, 6.3);
-  const g = c.createLinearGradient(0, -30, 0, 160);
-  g.addColorStop(0, '#3f8ce6');
-  g.addColorStop(1, '#123a78');
+  // 몸통
+  c.beginPath(); c.ellipse(0, 76, 86, 104, 0, 0, 6.3);
+  const g = c.createLinearGradient(0, -30, 0, 180);
+  g.addColorStop(0, '#4a97ef');
+  g.addColorStop(0.6, '#2a6ac8');
+  g.addColorStop(1, '#0f3570');
   c.fillStyle = g; c.fill();
   c.lineWidth = 7; c.strokeStyle = '#0a2350'; c.stroke();
 
-  c.beginPath(); c.ellipse(0, 86, 40, 58, 0, 0, 6.3);
-  c.fillStyle = 'rgba(140,220,255,.55)'; c.fill();
+  // 배 비늘
+  c.save();
+  c.fillStyle = 'rgba(170,235,255,.45)';
+  for (let i = 0; i < 4; i++) {
+    c.beginPath();
+    c.ellipse(0, 44 + i * 30, 48 - i * 7, 15 - i * 2, 0, 0, Math.PI);
+    c.fill();
+  }
+  c.restore();
 
-  c.strokeStyle = '#0a2350'; c.lineWidth = 8;
-  c.beginPath(); c.moveTo(0, -6); c.lineTo(0, -92); c.stroke();
+  // 다리
+  const leg = (dir) => {
+    c.save();
+    c.translate(dir * 46, 152);
+    c.fillStyle = '#2a6ac8'; c.strokeStyle = '#0a2350'; c.lineWidth = 6;
+    c.beginPath();
+    c.moveTo(-16, -26); c.lineTo(16, -26); c.lineTo(20, 14); c.lineTo(-20, 14);
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#d8f2ff';
+    for (let i = -1; i <= 1; i++) {
+      c.beginPath();
+      c.moveTo(i * 12 - 4, 14); c.lineTo(i * 12 + 4, 14); c.lineTo(i * 12, 30);
+      c.closePath(); c.fill();
+    }
+    c.restore();
+  };
+  leg(-1); leg(1);
 
+  // 목
   c.beginPath();
-  c.moveTo(-50, -86);
-  c.quadraticCurveTo(-56, -150, 0, -158);
-  c.quadraticCurveTo(58, -152, 54, -88);
-  c.quadraticCurveTo(0, -70, -50, -86);
+  c.moveTo(-34, 6);
+  c.quadraticCurveTo(-30, -74, -24, -104);
+  c.lineTo(24, -104);
+  c.quadraticCurveTo(30, -74, 34, 6);
+  c.closePath();
+  c.fillStyle = '#3a86e0'; c.fill();
+  c.lineWidth = 7; c.strokeStyle = '#0a2350'; c.stroke();
+
+  // 머리
+  c.beginPath();
+  c.moveTo(-56, -104);
+  c.quadraticCurveTo(-64, -170, 0, -178);
+  c.quadraticCurveTo(64, -170, 56, -104);
+  c.quadraticCurveTo(0, -84, -56, -104);
   c.closePath();
   c.fillStyle = '#4f9ff0'; c.fill();
   c.lineWidth = 7; c.strokeStyle = '#0a2350'; c.stroke();
 
-  c.fillStyle = '#9fe0ff';
-  c.beginPath();
-  c.moveTo(-40, -140); c.lineTo(-70, -196); c.lineTo(-16, -156); c.closePath(); c.fill();
-  c.beginPath();
-  c.moveTo(40, -140); c.lineTo(70, -196); c.lineTo(16, -156); c.closePath(); c.fill();
+  // 뿔
+  c.fillStyle = '#d8f2ff'; c.strokeStyle = '#0a2350'; c.lineWidth = 4;
+  c.beginPath(); c.moveTo(-44, -160); c.lineTo(-78, -222); c.lineTo(-16, -176); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(44, -160); c.lineTo(78, -222); c.lineTo(16, -176); c.closePath(); c.fill(); c.stroke();
 
-  drawEye(c, -22, -122, 17, 13, '#ffe066', '#0a2350', blink);
-  drawEye(c, 22, -122, 17, 13, '#ffe066', '#0a2350', blink);
+  // 눈
+  drawEye(c, -24, -140, 18, 14, '#ffe066', '#0a2350', blink);
+  drawEye(c, 24, -140, 18, 14, '#ffe066', '#0a2350', blink);
 
+  // 입과 이빨
   c.fillStyle = '#0a2350';
   c.beginPath();
-  c.moveTo(-28, -96); c.quadraticCurveTo(0, -80, 28, -96);
-  c.quadraticCurveTo(0, -92, -28, -96); c.fill();
+  c.moveTo(-30, -112); c.quadraticCurveTo(0, -92, 30, -112);
+  c.quadraticCurveTo(0, -106, -30, -112);
+  c.fill();
   c.fillStyle = '#ffffff';
   for (let i = -2; i <= 2; i++) {
-    c.beginPath(); c.moveTo(i * 9, -95); c.lineTo(i * 9 + 4, -87); c.lineTo(i * 9 + 8, -95); c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(i * 10, -110); c.lineTo(i * 10 + 4, -100); c.lineTo(i * 10 + 8, -110);
+    c.closePath(); c.fill();
   }
 
+  // 번개 기운
+  c.save();
   c.globalCompositeOperation = 'lighter';
-  c.strokeStyle = 'rgba(150,220,255,.75)'; c.lineWidth = 3;
+  c.strokeStyle = 'rgba(150,220,255,.7)';
   for (let i = 0; i < 3; i++) {
     const a = t * 1.6 + i * 2.1;
+    c.globalAlpha = 0.22 + Math.sin(a) * 0.12;
+    c.lineWidth = 3;
     c.beginPath();
-    c.ellipse(0, -40, 120 + i * 16, 150 + i * 14, a * 0.1, 0, 6.3);
-    c.globalAlpha = 0.25 + Math.sin(a) * 0.12;
+    c.ellipse(0, -30, 132 + i * 16, 172 + i * 14, a * 0.08, 0, 6.3);
     c.stroke();
   }
   c.globalAlpha = 1;
-  c.globalCompositeOperation = 'source-over';
+  c.restore();
 }
 
 function drawTitan(c, t) {
@@ -1581,12 +1651,15 @@ function frame(now) {
   if (m) {
     // 그림자
     const sc0 = monsterScale();
+    const shY = env.cy + 176 * sc0;
+    const shR = 132 * sc0;
     c.save();
-    c.globalAlpha = 0.45;
-    c.fillStyle = '#000000';
-    c.beginPath();
-    c.ellipse(env.cx, env.cy + 172 * sc0, 118 * sc0, 26 * sc0, 0, 0, 6.3);
-    c.fill();
+    const sg = c.createRadialGradient(env.cx, shY, 0, env.cx, shY, shR);
+    sg.addColorStop(0, 'rgba(0,0,0,.55)');
+    sg.addColorStop(0.55, 'rgba(0,0,0,.26)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = sg;
+    c.beginPath(); c.ellipse(env.cx, shY, shR, shR * 0.3, 0, 0, 6.3); c.fill();
     c.restore();
 
     m.enter = Math.min(1, m.enter + dt / 420);
@@ -1641,16 +1714,33 @@ function frame(now) {
 
 /* ---------------- 질문 ---------------- */
 function newProblem() {
-  let a, b, key, guard = 0;
+  const mode = S.mode === 'mix' ? (Math.random() < 0.5 ? 'add' : 'sub') : S.mode;
+  let a, b, op, answer, key, guard = 0;
   do {
-    a = randInt(A_MIN, A_MAX);
-    b = randInt(B_MIN, B_MAX);
-    key = a + '|' + b;
+    if (mode === 'add') {
+      a = randInt(A_MIN, A_MAX);
+      b = randInt(B_MIN, B_MAX);
+      op = '+';
+      answer = a + b;
+    } else {
+      // 한 자리수 - 한 자리수, 음수가 나오지 않게 A >= B
+      a = randInt(A_MIN, A_MAX);
+      b = randInt(A_MIN, A_MAX);
+      while (b > a) {
+        a = randInt(A_MIN, A_MAX);
+        b = randInt(A_MIN, A_MAX);
+      }
+      op = '-';
+      answer = a - b;
+    }
+    key = a + op + b;
     guard++;
-  } while (key === S.lastProblem && guard < 30);
+  } while (key === S.lastProblem && guard < 40);
   S.lastProblem = key;
-  S.cur = { a, b };
+  S.cur = { a, b, op, answer, mode };
   qaEl.textContent = a;
+  qopEl.textContent = op;
+  qopEl.style.color = op === '+' ? '#8fd7ff' : '#ffb066';
   qbEl.textContent = b;
   qansEl.textContent = '?';
 }
@@ -1721,8 +1811,9 @@ function showBanner(tech, isNew) {
   setTimeout(() => { if (el.parentNode) el.remove(); }, 800);
 }
 
-function showToast(text) {
+function showToast(text, info) {
   toastEl.textContent = text;
+  toastEl.classList.toggle('info', !!info);
   flashClass(toastEl, 'show');
 }
 
@@ -1740,7 +1831,7 @@ function popText(text, color, small) {
 /* ---------------- 정답 처리 ---------------- */
 function answer(value) {
   if (!S.started || S.busy || !S.monster) return;
-  if (value === S.cur.a + S.cur.b) onCorrect();
+  if (value === S.cur.answer) onCorrect();
   else onWrong();
 }
 
@@ -1790,7 +1881,7 @@ function onCorrect() {
   popText('-' + dmg, '#ffffff');
   if (S.combo >= 3) popText(S.combo + ' COMBO', tier.color, true);
 
-  qansEl.textContent = String(S.cur.a + S.cur.b);
+  qansEl.textContent = String(S.cur.answer);
   flashClass(questionEl, 'flashGood');
   popHudCombo();
 
@@ -1869,7 +1960,7 @@ function buildPad() {
     b.setAttribute('aria-label', n + ' 선택');
     b.addEventListener('click', () => {
       if (!S.started || S.busy) return;
-      const correct = n === S.cur.a + S.cur.b;
+      const correct = n === S.cur.answer;
       if (correct) {
         b.classList.add('good');
         setTimeout(() => b.classList.remove('good'), 220);
@@ -1882,6 +1973,31 @@ function buildPad() {
     padEl.appendChild(b);
   }
 }
+
+/* ---------------- 문제 모드 ---------------- */
+function applyModeUi() {
+  const m = MODES[S.mode] || MODES.add;
+  modeIcon.textContent = m.icon;
+  modeName.textContent = m.short;
+  document.querySelectorAll('.seg-btn, .mode-opt').forEach((b) => {
+    b.classList.toggle('on', b.dataset.mode === S.mode);
+  });
+}
+
+function setMode(key, quiet) {
+  if (!MODES[key]) return;
+  S.mode = key;
+  Save.data.mode = key;
+  Save.persist();
+  applyModeUi();
+  if (S.started && !quiet) {
+    newProblem();
+    showToast(MODES[key].icon + ' ' + MODES[key].label + ' 모드!', true);
+  }
+}
+
+function openMode() { modeModal.hidden = false; applyModeUi(); }
+function closeMode() { modeModal.hidden = true; }
 
 /* ---------------- 기술 도감 ---------------- */
 function renderCodexCount() {
@@ -1928,25 +2044,29 @@ let digitTimer = null;
 function handleDigit(d) {
   if (!S.started || S.busy) return;
   if (d === '1') {
+    // 10~14를 만들기 위해 잠시 기다린다. 800ms 안에 다음 숫자가 없으면 1로 답한다.
     S.pendingDigit = '1';
     qansEl.textContent = '1_';
     clearTimeout(digitTimer);
-    digitTimer = setTimeout(() => { S.pendingDigit = null; if (S.started) qansEl.textContent = '?'; }, 900);
+    digitTimer = setTimeout(() => {
+      S.pendingDigit = null;
+      if (S.started && !S.busy) answer(1);
+    }, 800);
     return;
   }
   if (S.pendingDigit === '1') {
     const two = parseInt('1' + d, 10);
     clearTimeout(digitTimer);
     S.pendingDigit = null;
-    if (two >= 10 && two <= 14) { answer(two); return; }
+    if (two >= 10 && two <= PAD_MAX) { answer(two); return; }
     qansEl.textContent = '?';
   }
   const v = parseInt(d, 10);
-  if (v >= PAD_MIN && v <= 9) answer(v);
+  if (v >= PAD_MIN && v <= PAD_MAX) answer(v);
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeCodex(); return; }
+  if (e.key === 'Escape') { closeCodex(); closeMode(); return; }
   if (e.key >= '0' && e.key <= '9') { handleDigit(e.key); e.preventDefault(); }
 });
 
@@ -1980,6 +2100,7 @@ function toggleMute() {
 /* ---------------- 초기화 ---------------- */
 function init() {
   Save.load();
+  S.mode = MODES[Save.data.mode] ? Save.data.mode : 'add';
   S.unlocked = new Set(Save.data.unlocked.filter((id) => TECHNIQUES.some((t) => t.id === id)));
   S.bestCombo = Save.data.bestCombo;
   S.kills = Save.data.kills;
@@ -1992,6 +2113,7 @@ function init() {
 
   buildPad();
   renderCodexCount();
+  applyModeUi();
   resizeCanvas();
   updateHud();
 
@@ -2000,6 +2122,16 @@ function init() {
   codexBtn.addEventListener('click', openCodex);
   $('codexClose').addEventListener('click', closeCodex);
   codexModal.addEventListener('click', (e) => { if (e.target === codexModal) closeCodex(); });
+
+  modeBtn.addEventListener('click', openMode);
+  $('modeClose').addEventListener('click', closeMode);
+  modeModal.addEventListener('click', (e) => { if (e.target === modeModal) closeMode(); });
+  document.querySelectorAll('.mode-opt').forEach((b) => {
+    b.addEventListener('click', () => { setMode(b.dataset.mode); closeMode(); });
+  });
+  document.querySelectorAll('.seg-btn').forEach((b) => {
+    b.addEventListener('click', () => setMode(b.dataset.mode, true));
+  });
 
   window.addEventListener('resize', () => { resizeCanvas(); });
   window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 250));
@@ -2020,26 +2152,35 @@ function init() {
 /* ---------------- 검증용 읽기 전용 정보 ---------------- */
 function allProblems() {
   const out = [];
-  for (let a = A_MIN; a <= A_MAX; a++) for (let b = B_MIN; b <= B_MAX; b++) out.push({ a, b, sum: a + b });
+  for (let a = A_MIN; a <= A_MAX; a++) {
+    for (let b = B_MIN; b <= B_MAX; b++) out.push({ mode: 'add', a, b, op: '+', answer: a + b });
+    for (let b = A_MIN; b <= a; b++) out.push({ mode: 'sub', a, b, op: '-', answer: a - b });
+  }
   return out;
 }
 
 window.MMW = {
-  version: '1.0.0',
+  version: '1.1.0',
   techniqueCount: TECHNIQUES.length,
   techniques: TECHNIQUES.map((t) => ({ id: t.id, name: t.name, tier: t.tier, el: t.el, fx: t.fx.length })),
   tiers: TIERS.map((t) => ({ key: t.key, name: t.name, min: t.min, max: t.max })),
-  range: { a: [A_MIN, A_MAX], b: [B_MIN, B_MAX], answers: [PAD_MIN, PAD_MAX] },
+  modes: Object.keys(MODES),
+  range: {
+    a: [A_MIN, A_MAX],
+    add: { b: [B_MIN, B_MAX], answer: [2, 14] },
+    sub: { b: [A_MIN, A_MAX], answer: [0, A_MAX - 1] },
+    answers: [PAD_MIN, PAD_MAX]
+  },
   problems: allProblems(),
   tierFor,
   state() {
     return {
-      started: S.started, busy: S.busy, stage: S.stage, kills: S.kills,
+      started: S.started, busy: S.busy, mode: S.mode, stage: S.stage, kills: S.kills,
       combo: S.combo, bestCombo: S.bestCombo,
       hp: S.monster ? Math.round(S.monster.hp) : null,
       maxHp: S.monster ? S.monster.maxHp : null,
       monster: S.monster ? S.monster.name : null,
-      question: { a: S.cur.a, b: S.cur.b, sum: S.cur.a + S.cur.b },
+      question: { a: S.cur.a, b: S.cur.b, op: S.cur.op, answer: S.cur.answer },
       unlocked: S.unlocked.size,
       effects: effects.length
     };

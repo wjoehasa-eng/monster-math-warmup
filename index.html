@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -20,6 +20,7 @@
         <span id="mname" class="mname">슬라임 킹</span>
       </div>
       <div class="hud-btns">
+        <button id="modeBtn" class="hbtn" aria-label="문제 모드 바꾸기"><span id="modeIcon">➕</span> <span class="hbtn-txt" id="modeName">덧셈</span></button>
         <button id="codexBtn" class="hbtn" aria-label="기술 도감 열기">📖 <span class="hbtn-txt">기술 도감</span> <b id="codexCount">0/36</b></button>
         <button id="muteBtn" class="hbtn icon" aria-label="소리 켜고 끄기" aria-pressed="false">🔊</button>
       </div>
@@ -41,7 +42,7 @@
     <div id="toast" class="toast" aria-live="polite"></div>
     <div id="pops" aria-hidden="true"></div>
     <div id="questionBox">
-      <div class="q" id="question"><span id="qa">1</span><span class="op">+</span><span id="qb">1</span><span class="eq">=</span><span id="qans">?</span></div>
+      <div class="q" id="question"><span id="qa">1</span><span class="op" id="qop">+</span><span id="qb">1</span><span class="eq">=</span><span id="qans">?</span></div>
       <div class="tier-hint" id="tierHint">콤보를 쌓으면 강력한 기술이 터져!</div>
     </div>
   </main>
@@ -53,13 +54,33 @@
       <div class="logo">⚔️</div>
       <h1>거대 괴물 격파!</h1>
       <p class="sub">수학 워밍업 배틀</p>
+      <div class="seg" id="startModes" role="group" aria-label="문제 모드">
+        <button type="button" class="seg-btn" data-mode="add">➕ 덧셈</button>
+        <button type="button" class="seg-btn" data-mode="sub">➖ 뺄셈</button>
+        <button type="button" class="seg-btn" data-mode="mix">⚡ 섞어 풀기</button>
+      </div>
       <ul class="how">
-        <li><b>덧셈 정답</b>을 누르면 공격!</li>
+        <li><b>정답</b>을 누르면 공격! (0 ~ 14 버튼)</li>
         <li>맞히면 <b>콤보</b>가 쌓여 더 센 기술이 나와요</li>
         <li>괴물을 쓰러뜨리면 <b>다음 괴물</b> 등장</li>
       </ul>
       <button id="startBtn">⚔️ 배틀 시작!</button>
       <p class="records">최고 콤보 <b id="recBest">0</b> · 처치한 괴물 <b id="recKills">0</b></p>
+    </div>
+  </div>
+
+  <div id="modeModal" class="screen modal" hidden>
+    <div class="panel mode-panel">
+      <div class="codex-head">
+        <h2>문제 모드</h2>
+        <button id="modeClose" class="close" aria-label="닫기">✕</button>
+      </div>
+      <p class="codex-note">바꾸면 바로 새 문제가 나와요. 콤보는 그대로 이어집니다.</p>
+      <div class="mode-list" id="modeList">
+        <button type="button" class="mode-opt" data-mode="add"><span class="mo-icon">➕</span><span class="mo-txt"><b>더하기</b><small>1~9 + 1~5 (답 2~14)</small></span></button>
+        <button type="button" class="mode-opt" data-mode="sub"><span class="mo-icon">➖</span><span class="mo-txt"><b>빼기</b><small>한 자리수 - 한 자리수 (답 0~8)</small></span></button>
+        <button type="button" class="mode-opt" data-mode="mix"><span class="mo-icon">⚡</span><span class="mo-txt"><b>섞어 풀기</b><small>더하기와 빼기가 번갈아 나와요</small></span></button>
+      </div>
     </div>
   </div>
 
@@ -74,6 +95,6 @@
     </div>
   </div>
 </div>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>
