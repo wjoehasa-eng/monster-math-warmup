@@ -1469,9 +1469,14 @@ F.thunder = {
       const h = humanBody(c, t, A, { headY: -168 });
       c.save();
       c.fillStyle = shade(A.body, 0.2);
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         c.beginPath();
-        c.ellipse(-70 + i * 46, -110 + (i % 2) * 34, 46, 30, 0, 0, TAU);
+        c.ellipse(-92 + i * 46, h.headY + 18 + (i % 2) * 26, 40, 25, 0, 0, TAU);
+        c.fill();
+      }
+      for (let i = 0; i < 3; i++) {
+        c.beginPath();
+        c.ellipse(-62 + i * 62, -96 + (i % 2) * 14, 34, 20, 0, 0, TAU);
         c.fill();
       }
       c.restore();

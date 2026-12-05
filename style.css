@@ -331,7 +331,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 
 /* codex */
 .modal{padding:10px;align-items:center;justify-content:center;}
-.codex-panel{width:min(620px,100%);max-height:86vh;text-align:left;padding:16px 14px;}
+.codex-panel{width:min(620px,100%);max-height:86vh;text-align:left;padding:16px 14px;scrollbar-width:thin;scrollbar-color:rgba(160,190,255,.4) transparent;}
 .codex-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .codex-head h2{margin:0;font-size:17px;font-weight:900;letter-spacing:-.01em;}
 .codex-head h2 span{color:#ffe066;font-size:14px;margin-left:4px;}
@@ -345,6 +345,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .codex-tab.on{background:linear-gradient(180deg,#3d5ac9,#24398f);color:#fff;border-color:#7fb2ff;box-shadow:0 3px 10px rgba(60,110,255,.35);}
 .codex-tab b{color:#ffe066;margin-left:3px;font-size:12px;}
 .codex-list{display:block;}
+.codex-list[hidden]{display:none;}
 .codex-group{font-size:12px;font-weight:900;letter-spacing:.02em;margin:12px 2px 6px;}
 .codex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
 @media (min-width:520px){.codex-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}

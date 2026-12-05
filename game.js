@@ -614,7 +614,7 @@ function frame(now) {
   slowFrames = raw > 34 ? slowFrames + 1 : Math.max(0, slowFrames - 0.6);
   if (slowFrames > 34 && S.quality > 0.6) {
     S.quality = Math.max(0.6, S.quality - 0.12);
-    S.trail = S.quality > 0.72;
+    S.trail = S.quality > 0.55;
     env.q = S.quality;
     FXM.setEnv(env);
     slowFrames = 0;
