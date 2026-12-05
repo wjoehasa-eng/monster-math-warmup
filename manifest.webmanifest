@@ -1,0 +1,16 @@
+{
+  "name": "거대 괴물 격파! 수학 워밍업",
+  "short_name": "괴물 격파",
+  "description": "덧셈 정답으로 거대 괴물을 격파하는 수학 워밍업 배틀 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070b1b",
+  "theme_color": "#0a0f24",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
