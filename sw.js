@@ -1,7 +1,7 @@
 /* 오프라인에서도 열리도록 하는 최소 캐시 서비스워커 (온라인일 때는 항상 최신 파일) */
-const CACHE = 'mmw-v7';
+const CACHE = 'mmw-v8';
 /* CSS/JS는 첫 방문 때 자동으로 캐시된다(버전 쿼리가 붙기 때문) */
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const ASSETS = ['./', './index.html', './style.css', './monsters.js', './fx.js', './game.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
