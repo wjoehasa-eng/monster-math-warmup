@@ -456,7 +456,7 @@ function resizeCanvas() {
 
 /* 괴물 그림의 세로 범위(머리끝 -250 ~ 발끝 +210)를 화면에 꽉 차게 맞춘다 */
 function monsterScale(m) {
-  const s = Math.min(env.W * 0.86 / 320, env.H * 0.76 / 470);
+  const s = Math.min(env.W * 0.94 / 430, env.H * 0.74 / 480);
   return s * ((m && m.bossScale) || 1);
 }
 

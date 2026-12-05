@@ -946,19 +946,24 @@ H.nova = (c, e, p) => {
 H.pillars = (c, e, p) => {
   const n = e.n || 6, r = rng(e.seed);
   c.globalCompositeOperation = 'lighter';
+  const col = e.color || '#cfe9ff';
   for (let i = 0; i < n; i++) {
-    const x = env.cx + (i - (n - 1) / 2) * env.W * 0.11 + (r() - 0.5) * 20;
-    const hh = env.H * (0.5 + r() * 0.5) * easeOut(Math.min(1, p * 2.4));
-    const g = c.createLinearGradient(x, env.H, x, env.H - hh);
+    const x = env.cx + (i - (n - 1) / 2) * env.W * 0.12 + (r() - 0.5) * 20;
+    const hh = env.H * (0.42 + r() * 0.42) * easeOut(Math.min(1, p * 2.4));
+    const w = env.W * 0.026;
+    const g = c.createLinearGradient(0, env.H, 0, env.H - hh);
     g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.55, e.color || '#cfe9ff');
+    g.addColorStop(0.45, col);
     g.addColorStop(1, '#ffffff');
-    c.globalAlpha = (1 - p) * 0.75;
+    for (let k = 3; k >= 0; k--) {
+      const ww = w * (1 + k * 0.85);
+      c.globalAlpha = (1 - p) * 0.32 / (k + 1);
+      c.fillStyle = g;
+      c.fillRect(x - ww / 2, env.H - hh, ww, hh);
+    }
+    c.globalAlpha = (1 - p) * 0.85;
     c.fillStyle = g;
-    c.fillRect(x - env.W * 0.022, env.H - hh, env.W * 0.044, hh);
-    c.globalAlpha = (1 - p) * 0.95;
-    c.fillStyle = '#ffffff';
-    c.fillRect(x - env.W * 0.006, env.H - hh, env.W * 0.012, hh);
+    c.fillRect(x - w * 0.12, env.H - hh, w * 0.24, hh);
   }
   c.globalAlpha = 1;
 };
