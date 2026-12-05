@@ -338,7 +338,7 @@ const CYCLE_WORD = ['', '각성', '극한', '전설', '신화', '초월'];
 
 const PALETTES = [
   { sky: ['#241a5c', '#3a2378', '#120a2e'], glow: '#8a4bff', ground: '#1b1040', mote: '#c8a8ff' },
-  { sky: ['#3a2a14', '#5e3c1a', '#160e07'], glow: '#ffa347', ground: '#2b1a0c', mote: '#ffd08a' },
+  { sky: ['#241d33', '#3d3350', '#100c1a'], glow: '#ffa347', ground: '#191327', mote: '#ffd9a8' },
   { sky: ['#10294a', '#1d4a7a', '#050f1e'], glow: '#5fd0ff', ground: '#0e1f34', mote: '#a9e6ff' },
   { sky: ['#4a1010', '#7d2610', '#1a0604'], glow: '#ff6a2a', ground: '#2b0b06', mote: '#ffb080' },
   { sky: ['#04202a', '#0b3a4a', '#01080c'], glow: '#31e0c0', ground: '#03141a', mote: '#7ff5df' }
@@ -1233,39 +1233,64 @@ function drawSlime(c, t) {
 }
 
 function drawGolem(c, t) {
-  const sway = Math.sin(t * 1.3) * 0.018;
+  const sway = Math.sin(t * 1.3) * 0.014;
+  const armSwing = Math.sin(t * 1.1) * 0.12;
   const blink = (t % 5.1) > 4.95 ? 0.15 : 1;
   c.save();
   c.rotate(sway);
-  rockPath(c, -68, 78, 62, 86, '#6b5540', '#33251a');
-  rockPath(c, 52, 78, 62, 86, '#6b5540', '#33251a');
-  rockPath(c, 0, -6, 158, 176, '#7d6349', '#33251a');
+
+  // 다리
+  rockPath(c, -50, 112, 80, 104, '#66748a', '#1b2130');
+  rockPath(c, 50, 112, 80, 104, '#66748a', '#1b2130');
+
+  // 팔(몸 뒤)
+  c.save(); c.translate(-102, -40); c.rotate(0.08 + armSwing);
+  rockPath(c, -20, 72, 62, 160, '#75849a', '#1b2130');
+  c.restore();
+  c.save(); c.translate(102, -40); c.rotate(-0.08 - armSwing);
+  rockPath(c, 20, 72, 62, 160, '#75849a', '#1b2130');
+  c.restore();
+
+  // 몸통
+  rockPath(c, 0, 0, 214, 214, '#8c9cb2', '#1b2130');
+
+  // 가슴 용암 균열
   c.save();
   c.globalCompositeOperation = 'lighter';
-  const gl = c.createRadialGradient(0, -6, 4, 0, -6, 66);
-  gl.addColorStop(0, 'rgba(255,200,90,.8)');
-  gl.addColorStop(1, 'rgba(255,140,40,0)');
+  const gl = c.createRadialGradient(0, -4, 4, 0, -4, 70);
+  gl.addColorStop(0, 'rgba(255,205,110,.95)');
+  gl.addColorStop(0.45, 'rgba(255,140,50,.55)');
+  gl.addColorStop(1, 'rgba(255,120,30,0)');
   c.fillStyle = gl;
-  c.beginPath(); c.arc(0, -6, 66, 0, 6.3); c.fill();
+  c.beginPath(); c.arc(0, -4, 70, 0, 6.3); c.fill();
+  c.strokeStyle = '#ffcf7a'; c.lineWidth = 4; c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(-16, -54); c.lineTo(-4, -18); c.lineTo(-20, 6); c.lineTo(-2, 34);
+  c.stroke();
+  c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(26, -40); c.lineTo(16, -6); c.lineTo(30, 18); c.stroke();
   c.restore();
-  c.save(); c.translate(-116, -34); c.rotate(Math.sin(t * 1.1) * 0.15);
-  rockPath(c, 0, 0, 56, 112, '#6b5540', '#33251a');
-  c.restore();
-  c.save(); c.translate(116, -34); c.rotate(-Math.sin(t * 1.1) * 0.15);
-  rockPath(c, 0, 0, 56, 112, '#6b5540', '#33251a');
-  c.restore();
-  rockPath(c, 0, -142, 112, 96, '#8a6d4e', '#33251a');
+
+  // 어깨 바위
+  rockPath(c, -100, -68, 92, 92, '#7f8fa6', '#1b2130');
+  rockPath(c, 100, -68, 92, 92, '#7f8fa6', '#1b2130');
+
+  // 머리
+  rockPath(c, 0, -162, 124, 112, '#9caabd', '#1b2130');
   c.save();
   c.globalCompositeOperation = 'lighter';
+  c.shadowColor = '#ffae2e'; c.shadowBlur = 20;
   c.fillStyle = '#ffd75e';
-  c.shadowColor = '#ffb020'; c.shadowBlur = 18;
-  c.beginPath();
-  c.ellipse(-26, -146, 14, 6 * blink, -0.1, 0, 6.3); c.fill();
-  c.beginPath();
-  c.ellipse(26, -146, 14, 6 * blink, 0.1, 0, 6.3); c.fill();
+  c.save(); c.translate(-26, -172); c.rotate(-0.25);
+  c.beginPath(); c.ellipse(0, 0, 16, 7 * blink, 0, 0, 6.3); c.fill(); c.restore();
+  c.save(); c.translate(26, -172); c.rotate(0.25);
+  c.beginPath(); c.ellipse(0, 0, 16, 7 * blink, 0, 0, 6.3); c.fill(); c.restore();
   c.restore();
-  c.strokeStyle = '#33251a'; c.lineWidth = 5;
-  c.beginPath(); c.moveTo(-26, -114); c.lineTo(-8, -104); c.lineTo(10, -116); c.lineTo(28, -106); c.stroke();
+  // 입(갈라진 바위)
+  c.fillStyle = '#1b2130';
+  c.beginPath();
+  c.moveTo(-34, -136); c.lineTo(-14, -128); c.lineTo(2, -138); c.lineTo(20, -128); c.lineTo(34, -136);
+  c.lineTo(30, -118); c.lineTo(-30, -118); c.closePath(); c.fill();
   c.restore();
 }
 
