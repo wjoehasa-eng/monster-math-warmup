@@ -371,8 +371,13 @@ function resizeCanvas() {
   buf.width = canvas.width; buf.height = canvas.height;
   env.W = w; env.H = h;
   env.cx = w / 2;
-  env.cy = h * 0.47;
+  env.cy = h * 0.48;
   env.R = Math.min(w * 0.30, h * 0.33);
+}
+
+/* 괴물 그림의 세로 범위(머리끝 -250 ~ 발끝 +210)를 화면에 꽉 차게 맞춘다 */
+function monsterScale() {
+  return Math.min(env.W * 0.86 / 320, env.H * 0.80 / 460);
 }
 
 /* ---------------- 이펙트 렌더러 ---------------- */
@@ -1550,7 +1555,7 @@ function frame(now) {
 
   if (m) {
     // 그림자
-    const sc0 = Math.min(env.W * 0.9 / 300, env.H * 0.8 / 340);
+    const sc0 = monsterScale();
     c.save();
     c.globalAlpha = 0.45;
     c.fillStyle = '#000000';
@@ -1566,7 +1571,7 @@ function frame(now) {
     m.knock = Math.max(0, m.knock - dt / 260);
 
     const enterEase = easeOut(m.enter);
-    const scale = Math.min(env.W * 0.9 / 300, env.H * 0.8 / 340);
+    const scale = monsterScale();
     const bob = Math.sin(S.t * 1.7 + m.bob) * 4;
     const dieK = easeIn(m.death);
 
