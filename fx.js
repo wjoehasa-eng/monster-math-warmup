@@ -963,14 +963,14 @@ H.pillars = (c, e, p) => {
     g.addColorStop(0.5, '#ffffff');
     g.addColorStop(0.58, col);
     g.addColorStop(1, 'rgba(255,255,255,0)');
-    const slices = 14;
+    const slices = 26;
     for (let k = 0; k < slices; k++) {
       const f0 = k / slices;
       const fade = 1 - f0;
-      c.globalAlpha = (1 - p) * 0.5 * fade * fade;
+      c.globalAlpha = (1 - p) * 0.34 * fade * fade;
       c.fillStyle = g;
       const y0 = env.H - (f0 + 1 / slices) * hh;
-      c.fillRect(x - w, y0, w * 2, hh / slices + 1.2);
+      c.fillRect(x - w, y0, w * 2, hh / slices + 0.4);
     }
   }
   c.globalAlpha = 1;
