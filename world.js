@@ -676,13 +676,18 @@ function fadeK(ph, k) {
 }
 
 function drawArm(c, A, x0, y0, x1, y1, w) {
+  c.save();
+  c.lineCap = 'round';
+  c.strokeStyle = A.edge;
+  c.lineWidth = w + 9;
+  c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
   c.strokeStyle = A.body2;
   c.lineWidth = w;
-  c.lineCap = 'round';
   c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
-  c.strokeStyle = A.edge;
-  c.lineWidth = Math.max(2, w * 0.18);
+  c.strokeStyle = rgba(light(A.body, 0.3), 0.5);
+  c.lineWidth = w * 0.3;
   c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  c.restore();
 }
 
 function drawFist(c, A, x, y, r, rot) {
@@ -810,20 +815,20 @@ function drawAttack(c, type, ph, k, A, t) {
 
   if (type === 'punch') {
     const reach = ph === 'windup' ? -0.28 * kk : kk;
-    const fx = side * (86 - 54 * reach);
-    const fy = 26 - 54 * reach;
-    const r = 46 + 26 * reach;
+    const fx = side * (120 - 78 * reach);
+    const fy = 118 - 84 * reach;
+    const r = 46 + 32 * reach;
     /* 팔 */
-    drawArm(c, A, side * 132, 96, fx, fy, 34 + reach * 12);
+    drawArm(c, A, side * 158, 150, fx, fy, 36 + reach * 14);
     /* 잔상 */
     c.save();
     c.globalCompositeOperation = 'lighter';
     c.globalAlpha = 0.45 * reach;
     for (let i = 1; i <= 3; i++) {
-      drawFist(c, A, fx - side * i * 24 * reach, fy + i * 10 * reach, r * (1 - i * 0.14), 0);
+      drawFist(c, A, fx - side * i * 24 * reach, fy + i * 12 * reach, r * (1 - i * 0.14), 0);
     }
     c.restore();
-    if (ph === 'strike') drawImpactBurst(c, A, fx + side * 6, fy - 26, r * 0.78, k);
+    if (ph === 'strike') drawImpactBurst(c, A, fx + side * 6, fy - 22, r * 0.8, k);
     drawFist(c, A, fx, fy, r, -0.08 * side);
   } else if (type === 'swing') {
     const rot0 = -1.5, rot1 = 1.25;
