@@ -2083,6 +2083,17 @@ window.MMW = {
     startAttack(S.monster, type || 'punch');
     return S.monster.atk ? S.monster.atk.type : null;
   },
+  /* 검증용: 격파 연출(우주로/감옥으로)만 재생 — 기록은 건드리지 않는다 */
+  finisher(mode) {
+    if (!S.started || !S.monster) return null;
+    const m = S.monster;
+    m.atk = null;
+    m.dying = true;
+    m.deathMode = mode === 'cage' ? 'cage' : 'space';
+    m.death = 0;
+    if (m.deathMode === 'cage') S.cage = { t: 0, dur: 1000 };
+    return m.deathMode;
+  },
   exportSave,
   themeLabels() { return window.MMWWorld ? Object.keys(MMWWorld.THEMES).map((k) => [k, MMWWorld.label(k)]) : []; },
   /* 검증용: 특정 괴물 소환 / 콤보 지정 (게임 흐름은 그대로) */

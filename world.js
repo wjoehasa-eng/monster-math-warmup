@@ -770,23 +770,28 @@ function drawImpactBurst(c, A, x, y, r, k) {
   c.save();
   c.globalCompositeOperation = 'lighter';
   c.translate(x, y);
-  /* 충격 별 */
-  c.globalAlpha = a;
-  c.fillStyle = '#ffffff';
-  c.beginPath();
-  const spikes = 10;
-  for (let i = 0; i < spikes * 2; i++) {
-    const ang = (i / (spikes * 2)) * TAU;
-    const rr = (i % 2 ? r * 0.34 : r * (0.85 + k * 0.9)) * (1 - k * 0.15);
-    const px = Math.cos(ang) * rr, py = Math.sin(ang) * rr;
-    i ? c.lineTo(px, py) : c.moveTo(px, py);
+  c.globalAlpha = a * 0.9;
+  const g = c.createRadialGradient(0, 0, 1, 0, 0, r * 1.15);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.34, rgba(A.glow, 0.55));
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g;
+  c.beginPath(); c.arc(0, 0, r * 1.15, 0, TAU); c.fill();
+  /* 충격 광선 */
+  c.strokeStyle = 'rgba(255,255,255,' + (a * 0.8) + ')';
+  c.lineWidth = Math.max(1.5, r * 0.06);
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * TAU + 0.2;
+    const r1 = r * (0.45 + k * 1.3);
+    c.beginPath();
+    c.moveTo(Math.cos(ang) * r * 0.22, Math.sin(ang) * r * 0.22);
+    c.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+    c.stroke();
   }
-  c.closePath();
-  c.fill();
   /* 링 */
-  c.strokeStyle = rgba(A.glow, a * 0.9);
-  c.lineWidth = 6 * (1 - k) + 1;
-  c.beginPath(); c.arc(0, 0, r * (0.6 + k * 1.9), 0, TAU); c.stroke();
+  c.strokeStyle = rgba(A.glow, a * 0.75);
+  c.lineWidth = 5 * (1 - k) + 1;
+  c.beginPath(); c.arc(0, 0, r * (0.6 + k * 1.6), 0, TAU); c.stroke();
   c.restore();
 }
 
@@ -807,28 +812,35 @@ function drawAttack(c, type, ph, k, A, t) {
     const reach = ph === 'windup' ? -0.28 * kk : kk;
     const fx = side * (86 - 54 * reach);
     const fy = 26 - 54 * reach;
-    const r = 44 + 26 * reach;
+    const r = 46 + 26 * reach;
     /* 팔 */
     drawArm(c, A, side * 132, 96, fx, fy, 34 + reach * 12);
     /* 잔상 */
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = 0.5 * reach;
+    c.globalAlpha = 0.45 * reach;
     for (let i = 1; i <= 3; i++) {
-      drawFist(c, A, fx - side * i * 26 * reach, fy + i * 10 * reach, r * (1 - i * 0.14), 0);
+      drawFist(c, A, fx - side * i * 24 * reach, fy + i * 10 * reach, r * (1 - i * 0.14), 0);
     }
     c.restore();
+    if (ph === 'strike') drawImpactBurst(c, A, fx + side * 6, fy - 26, r * 0.78, k);
     drawFist(c, A, fx, fy, r, -0.08 * side);
-    if (ph === 'strike') drawImpactBurst(c, A, fx, fy - 18, r * 1.1, k);
   } else if (type === 'swing') {
     const rot0 = -1.5, rot1 = 1.25;
     const rot = ph === 'windup' ? lerp(0.2, rot0, kk) : ph === 'strike' ? lerp(rot0, rot1, kk) : lerp(rot1, rot1 + 0.2, kk);
     const alpha = ph === 'recover' ? 1 - k : 1;
-    /* 몽둥이 손잡이 */
+    /* 궤적 */
+    drawSlashBand(c, A, rot, 240, 9, alpha * 0.8);
+    drawClaws(c, A, rot + 0.1, 220, alpha * 0.7);
+    if (ph === 'strike') {
+      const px = Math.cos(rot - 0.4) * 210, py = -30 + Math.sin(rot - 0.4) * 210;
+      drawImpactBurst(c, A, px, py, 40, k);
+    }
+    /* 몽둥이 */
     c.save();
     c.translate(0, -30);
     c.rotate(rot);
-    c.globalAlpha = 0.9;
+    c.globalAlpha = 0.95;
     c.strokeStyle = A.body2;
     c.lineCap = 'round';
     c.lineWidth = 22;
@@ -840,16 +852,9 @@ function drawAttack(c, type, ph, k, A, t) {
     c.fillStyle = A.body;
     c.beginPath(); c.roundRect(105, -30, 78, 60, 18); c.fill();
     c.strokeStyle = A.edge; c.lineWidth = 5; c.stroke();
-    c.fillStyle = rgba(A.glow, 0.5);
+    c.fillStyle = rgba(A.glow, 0.55);
     for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(126 + i * 22, -6, 5, 0, TAU); c.fill(); }
     c.restore();
-    /* 궤적 */
-    drawSlashBand(c, A, rot, 240, 12, alpha);
-    drawClaws(c, A, rot + 0.1, 220, alpha * 0.8);
-    if (ph === 'strike') {
-      const px = Math.cos(rot - 0.4) * 210, py = -30 + Math.sin(rot - 0.4) * 210;
-      drawImpactBurst(c, A, px, py, 46, k);
-    }
   } else if (type === 'slam') {
     const drop = ph === 'windup' ? -1 + 0.0 * kk : kk;
     const y = ph === 'windup' ? -60 * kk : -60 + 210 * drop;
