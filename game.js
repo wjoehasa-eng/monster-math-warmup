@@ -633,6 +633,10 @@ function drawBackgroundDynamic(c, t, pal, power, tint) {
     const speed = 0.006 + (i % 5) * 0.004;
     const y = ((1 - ((t * speed + i * 0.09) % 1)) * env.H * 0.92) + env.H * 0.04;
     const r = 1 + (i % 4) * 0.8;
+    c.globalAlpha = 0.3 + Math.sin(t * 2 + i) * 0.2;
+    c.fillStyle = i % 4 ? pal.mote : tint;
+    c.beginPath(); c.arc(x + Math.sin(t * 0.7 + i) * 8, y, r, 0, 6.3); c.fill();
+  }
   c.restore();
 
   /* 테마별 공기 연출 — 비·눈·재·모래·별빛·거품 … */
