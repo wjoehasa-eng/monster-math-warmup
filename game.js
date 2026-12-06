@@ -1728,6 +1728,14 @@ function renderDex() {
         cnt.className = 'dex-count';
         cnt.textContent = '×' + h.n;
         card.appendChild(cnt);
+        const fmt = (ts) => {
+          if (!ts) return '';
+          const d = new Date(ts);
+          return (d.getMonth() + 1) + '.' + d.getDate();
+        };
+        card.title = def.name + ' · ' + h.n + '번 포획' +
+          (h.first ? ' · 첫 포획 ' + fmt(h.first) : '') +
+          (h.last ? ' · 최근 ' + fmt(h.last) : '');
       }
       grid.appendChild(card);
     }
@@ -1845,7 +1853,7 @@ function switchCodexTab(tab) {
   if (isTech) renderCodex(); else renderDex();
 }
 
-function closeCodex() { codexModal.hidden = true; }
+function closeCodex() { codexModal.hidden = true; S.newCapture = null; }
 
 /* ---------------- 키보드 ---------------- */
 function handleDigit(d) {
