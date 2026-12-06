@@ -362,7 +362,7 @@ const tierHint = $('tierHint');
 /* ---------------- 상태 ---------------- */
 const S = {
   started: false, busy: false,
-  stage: 1, kills: 0, combo: 0, bestCombo: 0,
+  stage: 1, kills: 0, combo: 0, bestCombo: 0, wrong: 0,
   mode: 'add',
   cur: { a: 1, b: 1, op: '+', answer: 2 },
   lastProblem: '',
@@ -383,6 +383,7 @@ const S = {
 };
 
 let effects = [];
+let digitTimer = null;   /* '1'을 누르고 10~14를 기다리는 타이머 — 문제가 바뀌면 반드시 취소 */
 const particles = [];
 let env = { W: 1, H: 1, cx: 1, cy: 1, R: 1, q: 1 };
 let dpr = 1;
@@ -828,6 +829,9 @@ function frame(now) {
 
 /* ---------------- 질문 ---------------- */
 function newProblem() {
+  /* 이전 문제에서 남은 '1' 대기 타이머가 새 문제에 답해 버리지 않도록 정리 */
+  clearTimeout(digitTimer);
+  S.pendingDigit = null;
   const mode = S.mode === 'mix' ? (Math.random() < 0.5 ? 'add' : 'sub') : S.mode;
   let a, b, op, answer, key, guard = 0;
   do {
@@ -982,6 +986,9 @@ function spawnFx(cfg) {
 }
 
 function onCorrect() {
+  /* 정답 직후 잠금: 아이가 연속으로 두 번 탭해도 새 문제가 오답 처리되지 않도록 */
+  S.busy = true;
+  padEl.classList.add('locked');
   S.combo += 1;
   if (S.combo > S.bestCombo) S.bestCombo = S.combo;
   const tier = tierFor(S.combo);
@@ -1031,7 +1038,13 @@ function onCorrect() {
   if (m.hp <= 0) {
     killMonster();
   } else {
-    newProblem();
+    /* 정답을 확인시켜 주고 약 400ms 뒤 새 문제로 — 그동안 입력은 무시된다 */
+    setTimeout(() => {
+      if (!S.started) { S.busy = false; padEl.classList.remove('locked'); return; }
+      newProblem();
+      padEl.classList.remove('locked');
+      S.busy = false;
+    }, 400);
   }
 }
 
@@ -1042,6 +1055,7 @@ function popHudCombo() {
 }
 
 function onWrong() {
+  S.wrong += 1;
   S.combo = 0;
   S.power = 0;
   Save.persist();
@@ -1266,7 +1280,6 @@ function switchCodexTab(tab) {
 function closeCodex() { codexModal.hidden = true; }
 
 /* ---------------- 키보드 ---------------- */
-let digitTimer = null;
 function handleDigit(d) {
   if (!S.started || S.busy) return;
   if (d === '1') {
@@ -1435,7 +1448,7 @@ window.MMW = {
   state() {
     return {
       started: S.started, busy: S.busy, mode: S.mode, stage: S.stage, kills: S.kills,
-      combo: S.combo, bestCombo: S.bestCombo,
+      combo: S.combo, bestCombo: S.bestCombo, wrong: S.wrong,
       hp: S.monster ? Math.round(S.monster.hp) : null,
       maxHp: S.monster ? S.monster.maxHp : null,
       monster: S.monster ? S.monster.name : null,
