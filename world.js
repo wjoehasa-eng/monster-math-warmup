@@ -716,9 +716,9 @@ function drawFist(c, A, x, y, r, rot) {
   c.restore();
 }
 
-function drawSlashBand(c, A, rot, reach, width, alpha) {
+function drawSlashBand(c, A, rot, reach, width, alpha, ox, oy) {
   c.save();
-  c.translate(0, -30);
+  c.translate(ox || 0, oy === undefined ? -30 : oy);
   c.rotate(rot);
   c.globalCompositeOperation = 'lighter';
   const g = c.createLinearGradient(0, -reach, 0, reach);
@@ -744,9 +744,9 @@ function drawSlashBand(c, A, rot, reach, width, alpha) {
   c.restore();
 }
 
-function drawClaws(c, A, rot, reach, alpha) {
+function drawClaws(c, A, rot, reach, alpha, ox, oy) {
   c.save();
-  c.translate(0, -30);
+  c.translate(ox || 0, oy === undefined ? -30 : oy);
   c.rotate(rot);
   c.globalCompositeOperation = 'lighter';
   c.strokeStyle = 'rgba(255,255,255,' + alpha + ')';
@@ -830,31 +830,34 @@ function drawAttack(c, type, ph, k, A, t) {
     const rot = ph === 'windup' ? lerp(0.2, rot0, kk) : ph === 'strike' ? lerp(rot0, rot1, kk) : lerp(rot1, rot1 + 0.2, kk);
     const alpha = ph === 'recover' ? 1 - k : 1;
     /* 궤적 */
-    drawSlashBand(c, A, rot, 240, 9, alpha * 0.8);
-    drawClaws(c, A, rot + 0.1, 220, alpha * 0.7);
+    drawSlashBand(c, A, rot, 250, 9, alpha * 0.8, 46, 34);
+    drawClaws(c, A, rot + 0.1, 230, alpha * 0.7, 46, 34);
     if (ph === 'strike') {
-      const px = Math.cos(rot - 0.4) * 210, py = -30 + Math.sin(rot - 0.4) * 210;
+      const px = 46 + Math.cos(rot - 0.4) * 210, py = 34 + Math.sin(rot - 0.4) * 210;
       drawImpactBurst(c, A, px, py, 40, k);
     }
-    /* 몽둥이 */
+    /* 몽둥이 — 손잡이에 손을 쥐여 준다 */
     c.save();
-    c.translate(0, -30);
+    c.translate(46, 34);
     c.rotate(rot);
-    c.globalAlpha = 0.95;
+    c.globalAlpha = 0.97;
     c.strokeStyle = A.body2;
     c.lineCap = 'round';
-    c.lineWidth = 22;
-    c.beginPath(); c.moveTo(-40, 0); c.lineTo(120, 0); c.stroke();
+    c.lineWidth = 24;
+    c.beginPath(); c.moveTo(-26, 0); c.lineTo(160, 0); c.stroke();
     c.strokeStyle = A.edge;
     c.lineWidth = 5;
-    c.beginPath(); c.moveTo(-40, 0); c.lineTo(120, 0); c.stroke();
+    c.beginPath(); c.moveTo(-26, 0); c.lineTo(160, 0); c.stroke();
     /* 몽둥이 머리 */
     c.fillStyle = A.body;
-    c.beginPath(); c.roundRect(105, -30, 78, 60, 18); c.fill();
+    c.beginPath(); c.roundRect(146, -34, 92, 68, 20); c.fill();
     c.strokeStyle = A.edge; c.lineWidth = 5; c.stroke();
     c.fillStyle = rgba(A.glow, 0.55);
-    for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(126 + i * 22, -6, 5, 0, TAU); c.fill(); }
+    for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(170 + i * 24, -6, 5, 0, TAU); c.fill(); }
     c.restore();
+    /* 쥐고 있는 손 */
+    drawArm(c, A, 120, 96, 46, 34, 30);
+    drawFist(c, A, 40, 30, 26, -0.2);
   } else if (type === 'slam') {
     const drop = ph === 'windup' ? -1 + 0.0 * kk : kk;
     const y = ph === 'windup' ? -60 * kk : -60 + 210 * drop;

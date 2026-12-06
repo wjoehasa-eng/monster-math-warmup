@@ -785,7 +785,9 @@ function updateMonsterMotion(m, dt) {
 
 function startAttack(m, forcedType) {
   if (!S.started || m.dying) return;
-  const types = ['punch', 'swing', 'slam', 'roar'];
+  /* 팔이 없는 괴물(슬라임·크라켄·유령)은 무기 대신 주먹·포효 위주로 움직인다 */
+  const armless = m.family === 'slime' || m.family === 'kraken' || m.family === 'ghost';
+  const types = armless ? ['punch', 'punch', 'roar', 'slam'] : ['punch', 'swing', 'slam', 'roar'];
   const type = forcedType || types[(m.atkSpent + Math.floor(Math.random() * 2)) % types.length];
   m.atkSpent = (m.atkSpent || 0) + 1;
   const A = ATTACKS[type];
