@@ -2105,6 +2105,14 @@ window.MMW = {
     return m.deathMode;
   },
   exportSave,
+  /* 검증용: 백업 객체를 그대로 복원 경로에 태운다 */
+  importData(obj) {
+    const data = sanitizeData(obj);
+    if (!data) return null;
+    applySaveData(data);
+    renderDex();
+    return { captured: Object.keys(data.hunts).length, kills: data.kills, stage: data.stage };
+  },
   themeLabels() { return window.MMWWorld ? Object.keys(MMWWorld.THEMES).map((k) => [k, MMWWorld.label(k)]) : []; },
   /* 검증용: 특정 괴물 소환 / 콤보 지정 (게임 흐름은 그대로) */
   spawn(id) {
