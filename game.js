@@ -192,11 +192,20 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeOut = (p) => 1 - Math.pow(1 - p, 3);
 const easeIn = (p) => p * p * p;
+const easeInOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 /* ---------------- 저장 ---------------- */
+const SAVE_VERSION = 3;
 const Save = {
-  data: { bestCombo: 0, kills: 0, unlocked: [], dex: [], muted: false, mode: 'add' },
+  data: {
+    v: SAVE_VERSION,
+    bestCombo: 0, kills: 0, unlocked: [], dex: [], muted: false, mode: 'add',
+    /* 사냥 기록 — 괴물별 포획 횟수·첫 포획·최근 포획 */
+    hunts: {},
+    totalCorrect: 0,
+    stage: 1
+  },
 };
 
 /* ---------------- 사운드 (Web Audio 합성) ---------------- */
@@ -331,6 +340,56 @@ const Sound = {
     if (!this.ctx || this.muted) return;
     this.tone({ type: 'sine', f0: 70, f1: 200, dur: 0.5, vol: 0.2 });
     this.noise({ dur: 0.5, vol: 0.14, f0: 500, f1: 2600, q: 0.8 });
+  },
+  /* 괴물이 주먹/무기를 휘두를 때 — 바람 가르는 소리 */
+  whoosh(big) {
+    if (!this.ctx || this.muted) return;
+    this.noise({ dur: 0.16 + (big ? 0.1 : 0), vol: 0.1, f0: 420, f1: 3200, q: 1.6, type: 'bandpass' });
+    this.tone({ type: 'sine', f0: 300, f1: 700, dur: 0.12, vol: 0.045 });
+  },
+  /* 괴물의 일격이 화면에 꽂히는 소리 */
+  thud(big) {
+    if (!this.ctx || this.muted) return;
+    this.tone({ type: 'sine', f0: big ? 130 : 170, f1: 38, dur: big ? 0.34 : 0.22, vol: big ? 0.34 : 0.22 });
+    this.noise({ dur: big ? 0.3 : 0.16, vol: big ? 0.22 : 0.13, f0: 900, f1: 110, q: 0.7, type: 'lowpass' });
+  },
+  /* 괴물의 포효 */
+  roar() {
+    if (!this.ctx || this.muted) return;
+    this.tone({ type: 'sawtooth', f0: 110, f1: 58, dur: 0.5, vol: 0.12 });
+    this.noise({ dur: 0.5, vol: 0.1, f0: 380, f1: 160, q: 1.1, type: 'lowpass' });
+  },
+  /* 1타 명중 — 묵직한 타격 한 방 */
+  hit() {
+    if (!this.ctx || this.muted) return;
+    this.tone({ type: 'sine', f0: 240, f1: 60, dur: 0.18, vol: 0.28 });
+    this.noise({ dur: 0.12, vol: 0.22, f0: 5200, f1: 900, q: 1.1 });
+    this.tone({ type: 'triangle', f0: 880, dur: 0.1, vol: 0.09, when: 0.02 });
+  },
+  /* 격파 피니시 — 우주로 날려 보낼 때 */
+  launch() {
+    if (!this.ctx || this.muted) return;
+    [392, 523, 659, 784, 1046, 1318, 1568].forEach((f, i) => {
+      this.tone({ type: 'triangle', f0: f, f1: f * 1.02, dur: 0.26, vol: 0.095, when: i * 0.06 });
+    });
+    this.tone({ type: 'sine', f0: 90, f1: 900, dur: 0.7, vol: 0.14 });
+    this.noise({ dur: 0.7, vol: 0.1, f0: 800, f1: 5200, q: 1.2 });
+  },
+  /* 격파 피니시 — 감옥/캡슐로 가둘 때 */
+  cage() {
+    if (!this.ctx || this.muted) return;
+    this.tone({ type: 'square', f0: 220, f1: 70, dur: 0.3, vol: 0.16 });
+    this.noise({ dur: 0.22, vol: 0.2, f0: 2600, f1: 500, q: 0.9 });
+    this.tone({ type: 'triangle', f0: 1400, f1: 900, dur: 0.12, vol: 0.1, when: 0.14 });
+    this.tone({ type: 'triangle', f0: 980, f1: 640, dur: 0.16, vol: 0.09, when: 0.2 });
+  },
+  /* 새 괴물 수집 완료 */
+  capture() {
+    if (!this.ctx || this.muted) return;
+    [659, 880, 1046, 1318].forEach((f, i) => {
+      this.tone({ type: 'sine', f0: f, dur: 0.24, vol: 0.1, when: i * 0.08 });
+    });
+    this.tone({ type: 'triangle', f0: 2637, dur: 0.3, vol: 0.05, when: 0.24 });
   }
 };
 
@@ -358,17 +417,20 @@ const modeBtn = $('modeBtn'), modeModal = $('modeModal'), modeIcon = $('modeIcon
 const startScreen = $('startScreen'), startBtn = $('startBtn');
 const muteBtn = $('muteBtn');
 const tierHint = $('tierHint');
+let importInput = null;
 
 /* ---------------- 상태 ---------------- */
 const S = {
   started: false, busy: false,
   stage: 1, kills: 0, combo: 0, bestCombo: 0, wrong: 0,
+  totalCorrect: 0,
   mode: 'add',
   cur: { a: 1, b: 1, op: '+', answer: 2 },
   lastProblem: '',
   recentTech: [],
   unlocked: new Set(),
   dex: new Set(),
+  hunts: {},
   monster: null,
   monsterId: null,
   bag: [],
@@ -379,7 +441,15 @@ const S = {
   muted: false,
   quality: 1, trail: true, trailFade: 0, trailDirty: false, paused: false,
   slow: 0,
-  lastTech: null
+  lastTech: null,
+  bgTheme: null,
+  bgFlash: 0,
+  bgSweep: 0,
+  warn: 0,
+  cage: null,
+  capAlt: 0,
+  newCapture: null,
+  stageBanner: 0
 };
 
 let effects = [];
@@ -420,12 +490,21 @@ function makeMonster(stage, forcedId) {
   }
   const def = ART.MONSTERS.find((m) => m.id === id) || ART.MONSTERS[0];
   const boss = stage % 10 === 0;
-  const maxHp = Math.round((58 + (stage - 1) * 26 + Math.pow(stage - 1, 1.6) * 4) * (boss ? 1.55 : 1));
+  const theme = window.MMWWorld ? window.MMWWorld.themeFor(def, stage, S.bgTheme) : null;
+  S.bgTheme = theme;
+  const hits = 2;
   return {
     def, id: def.id, name: def.name, family: def.family,
-    hp: maxHp, maxHp, boss,
+    hp: hits, maxHp: hits, hits, hitsToKill: hits, boss,
     flash: 0, squash: 0, knock: 0, enter: 0, death: 0, dying: false,
+    deathMode: null,
     bob: Math.random() * 6.28,
+    idleSeed: Math.random() * 100,
+    theme,
+    atk: null,            /* { type, t, dur } 진행 중 공격 */
+    atkCd: 1400 + Math.random() * 1600,  /* 등장 직후 한 번 겨루고 그다음부터 느긋하게 */
+    atkSpent: 0,
+    tauntCd: 3000,
     bossScale: boss ? 1.12 : 1
   };
 }
@@ -450,9 +529,10 @@ function resizeCanvas() {
   env.cy = h * 0.455;
   env.R = Math.min(w * 0.30, h * 0.33);
   env.q = S.quality;
+  env.dpr = dpr;
   FXM.setEnv(env);
   bgKey = '';
-  ensureBackdrop(S.monster ? S.monster.family : 'slime');
+  ensureBackdrop(S.monster);
 }
 
 /* 괴물 그림의 세로 범위(머리끝 -250 ~ 발끝 +210)를 화면에 꽉 차게 맞춘다 */
@@ -469,66 +549,28 @@ function rgbaHex(hex, a) {
 function hash(i) { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); }
 
 let bgKey = '';
-function paintBackdropBase(c, pal) {
-  const g = c.createLinearGradient(0, 0, 0, env.H);
-  g.addColorStop(0, pal.sky[0]);
-  g.addColorStop(0.62, pal.sky[1]);
-  g.addColorStop(1, pal.sky[2]);
-  c.fillStyle = g;
-  c.fillRect(0, 0, env.W, env.H);
-
-  const rg = c.createRadialGradient(env.cx, env.cy, 10, env.cx, env.cy, env.H * 0.8);
-  rg.addColorStop(0, pal.glow + '55');
-  rg.addColorStop(0.45, pal.glow + '18');
-  rg.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = rg;
-  c.fillRect(0, 0, env.W, env.H);
-
-  /* 달 */
-  c.save();
-  c.globalAlpha = 0.5;
-  c.fillStyle = pal.mote;
-  c.beginPath(); c.arc(env.W * 0.82, env.H * 0.16, env.H * 0.055, 0, 6.3); c.fill();
-  c.globalAlpha = 0.12;
-  c.beginPath(); c.arc(env.W * 0.82, env.H * 0.16, env.H * 0.09, 0, 6.3); c.fill();
-  c.restore();
-
-  /* 원경 실루엣 */
-  c.save();
-  c.globalAlpha = 0.55;
-  c.fillStyle = pal.ground;
-  const baseY = env.H * 0.86;
-  c.beginPath();
-  c.moveTo(0, env.H);
-  c.lineTo(0, baseY + 20);
-  for (let x = 0; x <= env.W; x += 40) {
-    const hh = 26 + Math.sin(x * 0.02 + 1) * 22 + Math.sin(x * 0.006 + 2) * 30;
-    c.lineTo(x, baseY - hh);
-  }
-  c.lineTo(env.W, env.H);
-  c.closePath();
-  c.fill();
-  c.restore();
-
-  /* 바닥 */
-  const gg = c.createLinearGradient(0, env.H * 0.82, 0, env.H);
-  gg.addColorStop(0, 'rgba(0,0,0,0)');
-  gg.addColorStop(1, pal.ground);
-  c.fillStyle = gg;
-  c.fillRect(0, env.H * 0.82, env.W, env.H * 0.18);
-}
-
-function ensureBackdrop(family) {
-  const fam = ART.BACKDROPS[family] ? family : 'slime';
-  const key = fam + '|' + canvas.width + 'x' + canvas.height;
+/* 정적 배경 — 종족 색 × 테마 지형(산맥·화산·숲·수정·폐허·우주·폭풍·사구·심해·빙하·도시·뾰족바위) */
+function ensureBackdrop(m) {
+  const fam = m && ART.BACKDROPS[m.family] ? m.family : 'slime';
+  const themeKey = (m && m.theme) || (window.MMWWorld ? MMWWorld.themeFor({ id: 'slime-1', family: 'slime' }, 1, null) : null);
+  const key = fam + '|' + themeKey + '|' + canvas.width + 'x' + canvas.height;
   if (key === bgKey) return;
   bgKey = key;
-  bgctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  bgctx.clearRect(0, 0, env.W, env.H);
-  paintBackdropBase(bgctx, ART.BACKDROPS[fam]);
+  const famPal = ART.BACKDROPS[fam];
+  const monPal = m && m.def ? ART.palOf(m.def) : null;
+  if (window.MMWWorld) {
+    MMWWorld.paintBase(bgctx, env, famPal, themeKey, m ? (m.id.length * 31 + S.stage * 7) : 3);
+  } else {
+    bgctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgctx.clearRect(0, 0, env.W, env.H);
+    bgctx.fillStyle = famPal.sky[1];
+    bgctx.fillRect(0, 0, env.W, env.H);
+  }
+  void monPal;
 }
 
 function drawBackgroundDynamic(c, t, pal, power, tint) {
+  const themeKey = (S.monster && S.monster.theme) || 'peaks';
   /* 콤보가 높으면 우주로 변한다 */
   if (power > 0.55) {
     const k = clamp((power - 0.55) / 0.45);
@@ -591,14 +633,263 @@ function drawBackgroundDynamic(c, t, pal, power, tint) {
     const speed = 0.006 + (i % 5) * 0.004;
     const y = ((1 - ((t * speed + i * 0.09) % 1)) * env.H * 0.92) + env.H * 0.04;
     const r = 1 + (i % 4) * 0.8;
-    c.globalAlpha = 0.3 + Math.sin(t * 2 + i) * 0.2;
-    c.fillStyle = i % 4 ? pal.mote : tint;
-    c.beginPath(); c.arc(x + Math.sin(t * 0.7 + i) * 8, y, r, 0, 6.3); c.fill();
+  c.restore();
+
+  /* 테마별 공기 연출 — 비·눈·재·모래·별빛·거품 … */
+  if (window.MMWWorld) MMWWorld.ambient(c, env, t, themeKey, power, S.quality);
+
+  /* 새 괴물 등장 — 배경이 휙 바뀌는 전환 연출 */
+  if (S.bgSweep > 0) {
+    const k = 1 - S.bgSweep;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const bandW = env.W * 0.55;
+    const bx = lerp(-bandW, env.W + bandW, easeOut(k));
+    const bg2 = c.createLinearGradient(bx - bandW, 0, bx + bandW, 0);
+    bg2.addColorStop(0, 'rgba(0,0,0,0)');
+    bg2.addColorStop(0.4, rgbaHex(tint, 0.16));
+    bg2.addColorStop(0.5, 'rgba(255,255,255,0.5)');
+    bg2.addColorStop(0.6, rgbaHex(tint, 0.16));
+    bg2.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalAlpha = Math.sin(Math.PI * k);
+    c.fillStyle = bg2;
+    c.fillRect(0, 0, env.W, env.H);
+    /* 별가루 */
+    for (let i = 0; i < 26; i++) {
+      const px = bx + (hash(i) - 0.5) * bandW * 1.6;
+      const py = hash(i + 51) * env.H;
+      c.globalAlpha = Math.sin(Math.PI * k) * (0.4 + hash(i + 9) * 0.6);
+      c.fillStyle = i % 3 ? '#ffffff' : tint;
+      c.beginPath(); c.arc(px, py, 1 + hash(i + 3) * 2.4, 0, 6.3); c.fill();
+    }
+    c.restore();
+    S.bgSweep = Math.max(0, S.bgSweep - 0.035);
+  }
+}
+
+/* ---------------- 렌더 루프 ---------------- */
+/* 괴물의 공격 동작 정의 (ms) */
+const ATTACKS = {
+  punch: { wind: 290, strike: 150, hold: 90, rec: 300 },
+  swing: { wind: 320, strike: 190, hold: 80, rec: 320 },
+  slam: { wind: 340, strike: 140, hold: 120, rec: 360 },
+  roar: { wind: 240, strike: 230, hold: 110, rec: 300 }
+};
+
+function attackPose(atk) {
+  const A = ATTACKS[atk.type] || ATTACKS.punch;
+  let p = atk.t;
+  if (p < A.wind) return { ph: 'windup', k: p / A.wind };
+  p -= A.wind;
+  if (p < A.strike) return { ph: 'strike', k: p / A.strike };
+  p -= A.strike;
+  if (p < A.hold) return { ph: 'strike', k: 1 };
+  p -= A.hold;
+  return { ph: 'recover', k: Math.min(1, p / A.rec) };
+}
+
+/* 괴물이 살아 움직이는 대기 모션 + 공격 모션 */
+function updateMonsterMotion(m, dt) {
+  const t = S.t;
+  m.enter = Math.min(1, m.enter + dt / 400);
+  if (m.dying) m.death = Math.min(1, m.death + dt / (m.deathMode === 'space' ? 980 : 760));
+  m.flash = Math.max(0, m.flash - dt / 150);
+  m.squash = Math.max(0, m.squash - dt / 210);
+  m.knock = Math.max(0, m.knock - dt / 240);
+
+  /* 공격 스케줄 */
+  if (!m.dying && S.started) {
+    if (m.atk) {
+      m.atk.t += dt;
+      if (m.atk.t >= m.atk.dur) m.atk = null;
+    } else {
+      m.atkCd -= dt;
+      if (m.atkCd <= 0) startAttack(m);
+    }
+  }
+
+  const ip = m.idleSeed || 0;
+  const enterEase = easeOut(m.enter);
+  const pose = {
+    dx: Math.sin(t * 0.62 + ip * 0.4) * 5.5,
+    dy: Math.sin(t * 1.7 + ip) * 4.4 + Math.sin(t * 3.3 + ip * 1.3) * 1.5,
+    rot: Math.sin(t * 0.9 + ip * 0.7) * 0.017 + Math.sin(t * 2.5 + ip) * 0.005,
+    sx: 1 + Math.sin(t * 1.75 + ip) * 0.019,
+    sy: 1 - Math.sin(t * 1.75 + ip) * 0.024,
+    alpha: 1,
+    atk: null
+  };
+  /* 들어올 때 살짝 튀어 오르는 착지 */
+  const land = m.enter < 1 ? Math.sin(Math.PI * enterEase) * 0.06 : 0;
+  pose.sy += land; pose.sx -= land * 0.6;
+
+  /* 공격 자세 */
+  if (m.atk) {
+    const ap = attackPose(m.atk);
+    const k = ap.k;
+    const type = m.atk.type;
+    pose.atk = { type, ph: ap.ph, k };
+    if (ap.ph === 'windup') {
+      if (type === 'punch') { pose.dy -= 9 * k; pose.rot -= 0.05 * k; pose.sx *= 1 - 0.03 * k; }
+      else if (type === 'swing') { pose.rot -= 0.1 * k; pose.dx -= 12 * k; }
+      else if (type === 'slam') { pose.dy -= 16 * k; pose.sy *= 1 + 0.04 * k; }
+      else { pose.sy *= 1 - 0.03 * k; pose.rot += 0.02 * k; }
+    } else if (ap.ph === 'strike') {
+      const e = easeOut(k);
+      if (type === 'punch') { pose.dy += 22 * e; pose.rot += 0.03 * e; pose.sx *= 1 + 0.06 * e; pose.sy *= 1 + 0.04 * e; }
+      else if (type === 'swing') { pose.rot += 0.07 * e; pose.dx += 16 * e; }
+      else if (type === 'slam') { pose.dy += 14 * e; pose.sy *= 1 - 0.03 * e; }
+      else { pose.sy *= 1 + 0.07 * e; pose.sx *= 1 + 0.04 * e; pose.dx += Math.sin(t * 60) * 3 * e; }
+    }
+  }
+
+  /* 피격 */
+  if (m.squash > 0.01) {
+    pose.sx *= 1 + m.squash * 0.1;
+    pose.sy *= 1 - m.squash * 0.12;
+  }
+  pose.dx -= m.knock * 22;
+  pose.dy += m.knock * 8;
+
+  /* 격파 연출 — 우주로 / 감옥으로 */
+  const dk = m.death;
+  if (m.dying && m.deathMode === 'space') {
+    const e = Math.pow(dk, 1.6);
+    pose.dx += 95 * e;
+    pose.dy -= 250 * e;
+    pose.rot += Math.PI * 6 * e;
+    const sh = 1 - 0.85 * e;
+    pose.sx *= sh; pose.sy *= sh;
+    pose.alpha = 1 - clamp((dk - 0.55) / 0.45);
+  } else if (m.dying && m.deathMode === 'cage') {
+    const e = easeOut(dk);
+    pose.sx *= 1 - 0.12 * e;
+    pose.sy *= 1 - 0.16 * e;
+    pose.flashK = Math.max(0, 1 - dk * 3);
+    pose.alpha = 1 - clamp((dk - 0.72) / 0.28);
+  } else if (m.dying) {
+    pose.alpha = 1 - clamp((dk - 0.3) / 0.7);
+    pose.sy *= 1 - 0.1 * dk;
+  }
+
+  const enterScale = (0.72 + enterEase * 0.28);
+  pose.sx *= enterScale;
+  pose.sy *= enterScale;
+  pose.alpha *= 0.35 + enterEase * 0.65;
+  return pose;
+}
+
+function startAttack(m, forcedType) {
+  if (!S.started || m.dying) return;
+  const types = ['punch', 'swing', 'slam', 'roar'];
+  const type = forcedType || types[(m.atkSpent + Math.floor(Math.random() * 2)) % types.length];
+  m.atkSpent = (m.atkSpent || 0) + 1;
+  const A = ATTACKS[type];
+  m.atk = { type, t: 0, dur: A.wind + A.strike + A.hold + A.rec };
+  m.atkCd = 4200 + Math.random() * 3200;
+  Sound.whoosh(type !== 'roar');
+  if (type === 'roar') Sound.roar();
+  const strikeAt = A.wind;
+  setTimeout(() => {
+    if (!S.started || S.monster !== m || m.dying) return;
+    Sound.thud(type === 'slam');
+    S.shake = Math.max(S.shake, type === 'slam' ? 9 : 6);
+    S.warn = 1;
+    const mp = ART.palOf(m.def);
+    if (type === 'slam') {
+      spawnFx({ k: 'quake', life: 700 });
+      spawnFx({ k: 'debris', n: 12, color: mp.body, life: 600 });
+    } else if (type === 'punch') {
+      spawnFx({ k: 'impactStar', size: 0.7, life: 380, oy: 10 });
+      spawnFx({ k: 'spark', n: 10, color: mp.glow, life: 420 });
+    } else if (type === 'swing') {
+      spawnFx({ k: 'slash', angle: 0.9, span: 1.5, life: 420 });
+      spawnFx({ k: 'spark', n: 12, color: mp.glow, life: 420 });
+    } else {
+      spawnFx({ k: 'sonic', life: 520 });
+      spawnFx({ k: 'shockring', r: 1.2, life: 480, color: mp.glow });
+    }
+  }, strikeAt);
+}
+
+/* 감옥(포획) 연출 — 격파한 괴물을 철창에 가둔다 */
+function drawCage(c, m, scale) {
+  const cg = S.cage;
+  if (!cg) return;
+  const k = clamp(cg.t / cg.dur);
+  const fallK = clamp(k / 0.52);
+  const dropY = -env.H * 0.95 * (1 - easeInOut(fallK));
+  const cx = env.cx;
+  const baseY = env.cy + 150 * scale;
+  const w = 250 * scale, h = 300 * scale;
+  const top = baseY - h + dropY;
+  const slamK = clamp((k - 0.5) / 0.12);
+
+  c.save();
+  c.translate(cx, top);
+  /* 충격 링 */
+  if (slamK > 0 && slamK < 1) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = (1 - slamK) * 0.7;
+    c.strokeStyle = '#bff3ff';
+    c.lineWidth = 5 * (1 - slamK) + 1;
+    c.beginPath(); c.ellipse(0, h, w * (0.6 + slamK * 0.9), w * 0.22 * (0.6 + slamK * 0.9), 0, 0, 6.3); c.stroke();
+    c.restore();
+  }
+  /* 위 판 */
+  const g = c.createLinearGradient(-w / 2, 0, w / 2, 0);
+  g.addColorStop(0, '#5d6b84');
+  g.addColorStop(0.35, '#cfd9e6');
+  g.addColorStop(0.6, '#8b99ad');
+  g.addColorStop(1, '#3c475c');
+  c.fillStyle = g;
+  c.beginPath(); c.roundRect(-w * 0.56, -18 * scale, w * 1.12, 26 * scale, 7 * scale); c.fill();
+  c.strokeStyle = '#1a2230'; c.lineWidth = 3 * scale; c.stroke();
+  /* 자물쇠 */
+  c.fillStyle = '#ffd166';
+  c.beginPath(); c.roundRect(-13 * scale, -30 * scale, 26 * scale, 22 * scale, 4 * scale); c.fill();
+  c.strokeStyle = '#5a3d00'; c.lineWidth = 2 * scale; c.stroke();
+  c.strokeStyle = '#ffeaa0'; c.lineWidth = 3 * scale;
+  c.beginPath(); c.arc(0, -32 * scale, 8 * scale, Math.PI, 0); c.stroke();
+
+  /* 철창 */
+  const bars = 5;
+  for (let i = 0; i <= bars; i++) {
+    const x = -w / 2 + (i / bars) * w;
+    c.strokeStyle = '#1a2230';
+    c.lineWidth = 9 * scale;
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke();
+    c.strokeStyle = i % 2 ? '#aebdd0' : '#dbe6f2';
+    c.lineWidth = 4 * scale;
+    c.beginPath(); c.moveTo(x, 2 * scale); c.lineTo(x, h - 2 * scale); c.stroke();
+  }
+  /* 가로대 */
+  [0.34, 0.68, 1].forEach((fy) => {
+    c.strokeStyle = '#1a2230';
+    c.lineWidth = 8 * scale;
+    c.beginPath(); c.moveTo(-w / 2, h * fy); c.lineTo(w / 2, h * fy); c.stroke();
+    c.strokeStyle = '#c8d6e6'; c.lineWidth = 3.5 * scale;
+    c.beginPath(); c.moveTo(-w / 2, h * fy); c.lineTo(w / 2, h * fy); c.stroke();
+  });
+
+  /* 봉인 빛 */
+  const seal = clamp((k - 0.62) / 0.2);
+  if (seal > 0) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = Math.sin(Math.PI * clamp(seal)) * 0.9;
+    c.strokeStyle = '#7fe3ff';
+    c.lineWidth = 5 * scale;
+    c.beginPath(); c.roundRect(-w * 0.52, 4 * scale, w * 1.04, h - 8 * scale, 10 * scale); c.stroke();
+    c.globalAlpha = Math.sin(Math.PI * clamp(seal)) * 0.5;
+    c.fillStyle = '#7fe3ff';
+    c.fillRect(-w * 0.5, 4 * scale, w, h - 8 * scale);
+    c.restore();
   }
   c.restore();
 }
 
-/* ---------------- 렌더 루프 ---------------- */
 let lastFrame = 0;
 let slowFrames = 0;
 let fastFrames = 0;
@@ -643,7 +934,7 @@ function frame(now) {
   const targetPower = clamp(S.combo / 26);
   S.power += (targetPower - S.power) * Math.min(1, dt / 260);
 
-  ensureBackdrop(m ? m.family : 'slime');
+  ensureBackdrop(m);
 
   const c = ctx;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -703,40 +994,79 @@ function frame(now) {
       c.restore();
     }
 
-    m.enter = Math.min(1, m.enter + dt / 420);
-    if (m.dying) m.death = Math.min(1, m.death + dt / 620);
-    m.flash = Math.max(0, m.flash - dt / 150);
-    m.squash = Math.max(0, m.squash - dt / 200);
-    m.knock = Math.max(0, m.knock - dt / 240);
-
-    const enterEase = easeOut(m.enter);
+    const pose = updateMonsterMotion(m, dt);
     const scale = monsterScale(m);
-    const bob = Math.sin(S.t * 1.7 + m.bob) * 4;
     const dieK = easeIn(m.death);
 
     /* 괴물만 담는 작은 버퍼 (전체 화면 버퍼는 느리다) */
-    const bw = Math.min(canvas.width, Math.max(64, Math.round(620 * scale * dpr)));
-    const bh = Math.min(canvas.height, Math.max(64, Math.round(680 * scale * dpr)));
+    const bw = Math.min(canvas.width, Math.max(64, Math.round(720 * scale * dpr)));
+    const bh = Math.min(canvas.height, Math.max(64, Math.round(760 * scale * dpr)));
     if (buf.width !== bw || buf.height !== bh) { buf.width = bw; buf.height = bh; }
     const bcw = bw / dpr, bch = bh / dpr;
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     bctx.clearRect(0, 0, bcw, bch);
     bctx.save();
-    bctx.translate(bcw / 2, bch / 2 + 20 * scale);
-    bctx.scale(
-      scale * (1 + m.squash * 0.09) * (1 + dieK * 0.2) * (0.6 + enterEase * 0.4),
-      scale * (1 - m.squash * 0.11) * (1 - dieK * 0.1) * (0.6 + enterEase * 0.4)
+    bctx.translate(
+      bcw / 2 + (pose.dx + m.knock * 0) * scale,
+      bch / 2 + 20 * scale + pose.dy * scale
     );
-    bctx.globalAlpha = 1 - dieK;
+    bctx.rotate(pose.rot);
+    bctx.scale(scale * pose.sx, scale * pose.sy);
+    bctx.globalAlpha = pose.alpha;
     ART.draw(bctx, S.t + m.bob, m.def);
-    if (m.flash > 0.02) {
+    /* 괴물의 주먹·무기·포효 오버레이 */
+    if (pose.atk) {
+      MMWWorld.drawAttack(bctx, pose.atk.type, pose.atk.ph, pose.atk.k, ART.palOf(m.def), S.t);
+    }
+    if (m.flash > 0.02 || (pose.flashK || 0) > 0.02) {
       bctx.globalCompositeOperation = 'source-atop';
-      bctx.fillStyle = 'rgba(255,255,255,' + (m.flash * 0.95) + ')';
+      bctx.fillStyle = 'rgba(255,255,255,' + Math.max(m.flash * 0.95, (pose.flashK || 0) * 0.9) + ')';
       bctx.fillRect(-bcw, -bch, bcw * 2, bch * 2);
       bctx.globalCompositeOperation = 'source-over';
     }
     bctx.restore();
-    c.drawImage(buf, env.cx - bcw / 2 - m.knock * 18 * scale, env.cy - bch / 2 + 20 * scale + bob + dieK * 26, bcw, bch);
+    c.drawImage(buf, env.cx - bcw / 2, env.cy - bch / 2 + 20 * scale, bcw, bch);
+
+    /* 우주로 날아간 끝의 반짝임 */
+    if (m.dying && m.deathMode === 'space') {
+      const dd = m.death;
+      const e = Math.pow(dd, 1.6);
+      const sx2 = env.cx + 95 * e * scale;
+      const sy2 = env.cy + 20 * scale - 250 * e * scale - 30;
+      /* 날아간 자취 */
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      const steps = 10;
+      for (let i = 0; i < steps; i++) {
+        const q = i / (steps - 1);
+        const px = lerp(env.cx, sx2, q * e);
+        const py = lerp(env.cy + 20 * scale, sy2, q * e);
+        c.globalAlpha = (1 - q) * 0.7 * e;
+        c.fillStyle = i % 2 ? '#ffffff' : '#ffe9a8';
+        c.beginPath(); c.arc(px, py, 1.5 + (1 - q) * 3.5, 0, 6.3); c.fill();
+      }
+      if (dd > 0.6) {
+        const tw = clamp((dd - 0.6) / 0.28);
+        c.globalAlpha = Math.sin(Math.PI * tw) * 0.95;
+        const R = 26 + tw * 90;
+        const sg2 = c.createRadialGradient(sx2, sy2, 1, sx2, sy2, R);
+        sg2.addColorStop(0, '#ffffff');
+        sg2.addColorStop(0.35, rgbaHex(ART.palOf(m.def).glow, 0.9));
+        sg2.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = sg2;
+        c.beginPath(); c.arc(sx2, sy2, R, 0, 6.3); c.fill();
+        c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(sx2 - R, sy2); c.lineTo(sx2 + R, sy2); c.moveTo(sx2, sy2 - R); c.lineTo(sx2, sy2 + R); c.stroke();
+      }
+      c.restore();
+    }
+
+    /* 감옥 연출 */
+    if (S.cage) {
+      S.cage.t += dt;
+      drawCage(c, m, scale);
+      if (S.cage.t >= S.cage.dur) S.cage = null;
+    }
 
     /* 괴물 이름표 배지 */
     if (m.boss) {
@@ -823,6 +1153,19 @@ function frame(now) {
     S.flashA *= Math.pow(0.002, dt / 1000);
   }
 
+  /* 괴물의 일격이 들어올 때 — 붉은 위협 물결 */
+  if (S.warn > 0.01) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const wg = c.createRadialGradient(env.W / 2, env.H * 0.55, env.H * 0.25, env.W / 2, env.H * 0.55, env.H * 0.85);
+    wg.addColorStop(0, 'rgba(0,0,0,0)');
+    wg.addColorStop(1, 'rgba(255,70,60,' + (0.22 * S.warn) + ')');
+    c.fillStyle = wg;
+    c.fillRect(0, 0, env.W, env.H);
+    c.restore();
+    S.warn = Math.max(0, S.warn - dt / 420);
+  }
+
   c.restore();
   requestAnimationFrame(frame);
 }
@@ -876,10 +1219,10 @@ function updateHud() {
   hudCombo.classList.toggle('hot', S.combo >= 10);
   const m = S.monster;
   if (m) {
-    const ratio = clamp(m.hp / m.maxHp);
+    const ratio = clamp(m.hp / Math.max(1, m.maxHp));
     hpFill.style.width = (ratio * 100).toFixed(1) + '%';
-    hpFill.className = ratio > 0.5 ? '' : ratio > 0.22 ? 'warn' : 'danger';
-    hpText.textContent = Math.max(0, Math.ceil(m.hp)) + ' / ' + m.maxHp;
+    hpFill.className = ratio > 0.75 ? '' : ratio > 0.25 ? 'warn' : 'danger';
+    hpText.textContent = m.hp > 0 ? '남은 ' + m.hp + '타' : '격파!';
     const hpBox = hpFill.parentElement;
     hpBox.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
     mnameEl.textContent = m.name + (m.boss ? ' ★' : '');
@@ -888,11 +1231,12 @@ function updateHud() {
   const tier = tierFor(Math.max(1, S.combo));
   tierHint.textContent = S.combo > 0
     ? '콤보 ' + S.combo + ' · ' + tier.name + ' 기술'
-    : '콤보를 쌓으면 강력한 기술이 터져!';
-  if (codexCountEl) codexCountEl.textContent = S.unlocked.size + '/' + TECHNIQUES.length;
+    : '정답 2개면 괴물 격파! 콤보를 쌓으면 강한 기술!';
+  const capturedN = Object.keys(S.hunts).length;
+  if (codexCountEl) codexCountEl.textContent = capturedN + '/' + ART.MONSTERS.length;
   if (codexTitleCountEl) codexTitleCountEl.textContent = S.unlocked.size + '/' + TECHNIQUES.length;
-  if (dexCountEl) dexCountEl.textContent = S.dex.size + '/' + ART.MONSTERS.length;
-  if (dexTitleCountEl) dexTitleCountEl.textContent = S.dex.size + '/' + ART.MONSTERS.length;
+  if (dexCountEl) dexCountEl.textContent = capturedN + '/' + ART.MONSTERS.length;
+  if (dexTitleCountEl) dexTitleCountEl.textContent = capturedN + '/' + ART.MONSTERS.length;
 }
 
 function tierFor(combo) {
@@ -939,15 +1283,15 @@ function showToast(text, info) {
   flashClass(toastEl, 'show');
 }
 
-function popText(text, color, small) {
+function popText(text, color, small, big) {
   const el = document.createElement('div');
-  el.className = 'pop' + (small ? ' small' : '');
+  el.className = 'pop' + (small ? ' small' : '') + (big ? ' big' : '');
   el.style.color = color || '#ffffff';
   el.style.left = (44 + Math.random() * 16) + '%';
   el.style.top = (30 + Math.random() * 14) + '%';
   el.textContent = text;
   popsEl.appendChild(el);
-  setTimeout(() => el.remove(), 950);
+  setTimeout(() => el.remove(), big ? 1150 : 950);
 }
 
 /* ---------------- 정답 처리 ---------------- */
@@ -990,6 +1334,7 @@ function onCorrect() {
   S.busy = true;
   padEl.classList.add('locked');
   S.combo += 1;
+  S.totalCorrect += 1;
   if (S.combo > S.bestCombo) S.bestCombo = S.combo;
   const tier = tierFor(S.combo);
   const tierIdx = TIERS.findIndex((t) => t.key === tier.key);
@@ -1000,51 +1345,67 @@ function onCorrect() {
     Save.data.unlocked = Array.from(S.unlocked);
   }
   Save.data.bestCombo = S.bestCombo;
+  Save.data.totalCorrect = S.totalCorrect;
   Save.persist();
 
-  const dmg = Math.round(tier.dmg * (1 + Math.min(S.combo, 30) * 0.045));
   const m = S.monster;
-  m.hp = Math.max(0, m.hp - dmg);
+  m.hits = Math.max(0, m.hits - 1);
+  m.hp = m.hits;
+  const final = m.hits <= 0;
   m.flash = 1;
   m.squash = 1;
   m.knock = 1;
-  S.shake = Math.min(30, 7 + tierIdx * 4 + S.combo * 0.35);
-  S.punch = tierIdx >= 3 ? 1 : 0.5;
-  S.hitstop = tierIdx >= 3 ? 55 + tierIdx * 14 : 18;
-  S.flashA = [0.05, 0.08, 0.12, 0.16, 0.2, 0.26][tierIdx] || 0.08;
+  S.shake = Math.min(34, (final ? 18 : 9) + tierIdx * 4 + S.combo * 0.35);
+  S.punch = final ? 1.2 : tierIdx >= 3 ? 1 : 0.55;
+  S.hitstop = final ? 90 : tierIdx >= 3 ? 55 + tierIdx * 14 : 26;
+  S.flashA = final ? 0.24 : [0.07, 0.09, 0.13, 0.17, 0.21, 0.26][tierIdx] || 0.09;
   S.flashColor = (ELEMENTS[tech.el] || {}).color || '#ffffff';
   S.lastTech = tech;
 
   Sound.tech(tech, tierIdx);
+  Sound.hit();
   castFx(tech);
   showBanner(tech, isNew);
-  popText('-' + dmg, '#ffffff');
+
+  /* 타격 텍스트 — 1타 / 막타 */
+  const mp = ART.palOf(m.def);
+  if (final) {
+    popText(['막타!', 'CRITICAL!', '격파!', '한 방에!'][Math.floor(Math.random() * 4)], '#ffe066', false, true);
+  } else {
+    popText(['1타!', '명중!', 'HIT!', '들어갔다!'][Math.floor(Math.random() * 4)], '#ffffff', false, true);
+    popText('한 타 더!', tier.color, true);
+  }
   if (S.combo >= 3) popText(S.combo + ' COMBO', tier.color, true);
   if (S.combo === 10) showToast('콤보 10! 초필살 해금!', true);
   if (S.combo === 20) showToast('콤보 20! 궁극기 개방!', true);
+  if (S.combo === 30) showToast('콤보 30! 전설급 폭발!', true);
 
   /* 피격 파편 + 충격 */
-  const mp = ART.palOf(m.def);
-  spawnFx({ k: 'debris', n: 14 + tierIdx * 10, color: mp.body, life: 620 });
-  spawnFx({ k: 'impactStar', size: 0.75 + tierIdx * 0.12, at: 0, color: '#ffffff', life: 420 });
-  spawnFx({ k: 'spark', n: 12 + tierIdx * 8, at: 0, color: mp.glow, life: 480 });
-  if (tierIdx >= 3) spawnFx({ k: 'shockring', r: 1.6 + tierIdx * 0.3, at: 40, color: S.flashColor, life: 520 });
+  spawnFx({ k: 'debris', n: (final ? 26 : 16) + tierIdx * 9, color: mp.body, life: 620 });
+  spawnFx({ k: 'impactStar', size: 0.8 + tierIdx * 0.12, at: 0, color: '#ffffff', life: 420 });
+  spawnFx({ k: 'spark', n: (final ? 30 : 14) + tierIdx * 8, at: 0, color: mp.glow, life: 480 });
+  spawnFx({ k: 'shockring', r: 1.3 + tierIdx * 0.22, at: 20, color: S.flashColor, life: 420 });
+  if (final) {
+    spawnFx({ k: 'shockring', r: 2.6, at: 60, life: 620, color: '#ffffff' });
+  } else if (tierIdx >= 3) {
+    spawnFx({ k: 'shockring', r: 1.6 + tierIdx * 0.3, at: 40, color: S.flashColor, life: 520 });
+  }
 
   qansEl.textContent = String(S.cur.answer);
   flashClass(questionEl, 'flashGood');
   popHudCombo();
   updateHud();
 
-  if (m.hp <= 0) {
+  if (final) {
     killMonster();
   } else {
-    /* 정답을 확인시켜 주고 약 400ms 뒤 새 문제로 — 그동안 입력은 무시된다 */
+    /* 2문제로 끝나는 빠른 템포 — 한 타 뒤 260ms 만에 다음 문제 */
     setTimeout(() => {
       if (!S.started) { S.busy = false; padEl.classList.remove('locked'); return; }
       newProblem();
       padEl.classList.remove('locked');
       S.busy = false;
-    }, 400);
+    }, 260);
   }
 }
 
@@ -1065,55 +1426,117 @@ function onWrong() {
   S.shake = 7;
   showToast('방어막에 막혔어! 다시!');
   flashClass(questionEl, 'flashBad');
+  /* 틀리면 괴물이 바로 반격한다 (재미용 연출 — 문제 풀이는 그대로 가능) */ fadeCounter();
   updateHud();
+}
+
+let counterTimer = null;
+function fadeCounter() {
+  clearTimeout(counterTimer);
+  counterTimer = setTimeout(() => {
+    if (!S.started || !S.monster || S.monster.dying) return;
+    startAttack(S.monster, Math.random() < 0.6 ? 'punch' : 'slam');
+  }, 120);
 }
 
 function killMonster() {
   S.busy = true;
   const m = S.monster;
   m.dying = true;
+  m.atk = null;
+  clearTimeout(counterTimer);
+  /* 격파 연출은 번갈아: 우주로 날리기 ↔ 감옥에 가두기 */
+  m.deathMode = S.capAlt % 2 === 0 ? 'space' : 'cage';
+  S.capAlt += 1;
+
+  /* 사냥 기록 — 괴물별 포획 횟수·첫 포획·최근 포획 */
+  const firstCapture = !S.hunts[m.id];
+  const h = S.hunts[m.id] || { n: 0, first: 0, last: 0 };
+  h.n += 1;
+  if (!h.first) h.first = Date.now();
+  h.last = Date.now();
+  S.hunts[m.id] = h;
   S.kills += 1;
   Save.data.kills = S.kills;
+  Save.data.hunts = S.hunts;
+  Save.data.dex = Array.from(S.dex);
+  Save.data.stage = S.stage;
   Save.persist();
-  Sound.kill();
+
   const mp = ART.palOf(m.def);
+  if (m.deathMode === 'cage') {
+    S.cage = { t: 0, dur: 1000 };
+    S.shake = 26;
+    S.hitstop = 110;
+    setTimeout(() => {
+      Sound.cage();
+      Sound.thud(true);
+      S.shake = Math.max(S.shake, 20);
+      spawnFx({ k: 'quake', life: 720 });
+      spawnFx({ k: 'debris', n: 22, color: mp.body, life: 700 });
+      spawnFx({ k: 'flash', a: 0.42, life: 320 });
+    }, 470);
+  } else {
+    Sound.launch();
+    S.shake = 24;
+    S.hitstop = 90;
+    spawnFx({ k: 'shockring', r: 2.8, life: 700, color: mp.glow });
+  }
+  Sound.kill();
   spawnFx({ k: 'supernova', color: mp.glow, life: 900 });
   spawnFx({ k: 'shockring', r: 3.2, life: 820 });
   spawnFx({ k: 'spark', n: 60, life: 1000, color: mp.body });
   spawnFx({ k: 'debris', n: 40, life: 900, color: mp.body });
   spawnFx({ k: 'flames', n: 16, life: 1000, color: mp.glow });
-  spawnFx({ k: 'flash', a: 0.6, life: 420 });
-  spawnFx({ k: 'shockring', r: 2.2, at: 120, life: 700, color: '#ffffff' });
-  S.shake = 30;
-  S.hitstop = 120;
+  spawnFx({ k: 'flash', a: 0.55, life: 400 });
 
+  /* 격파 배너 */
   const el = document.createElement('div');
   el.className = 'banner clear show';
   const name = document.createElement('div');
   name.className = 'tname';
-  name.textContent = 'CLEAR!';
+  name.textContent = m.deathMode === 'cage' ? '포획!' : '격파!';
   el.appendChild(name);
   const sub = document.createElement('div');
   sub.className = 'tmeta';
-  sub.textContent = m.name + ' 격파!';
+  sub.textContent = m.name + (m.deathMode === 'cage' ? ' → 수집함에 갇혔어!' : ' → 우주로 날아갔어!');
   el.appendChild(sub);
   mountBanner(el);
-  setTimeout(() => { if (el.parentNode) el.remove(); }, 1100);
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 1150);
+
+  /* 처음 잡은 괴물 */
+  if (firstCapture) {
+    S.newCapture = m.id;
+    Sound.capture();
+    setTimeout(() => {
+      popText('NEW! 수집 완료', '#ffe066', false, true);
+      showToast('새 괴물 수집! 수집함에서 볼 수 있어', true);
+    }, 320);
+  }
 
   padEl.classList.add('locked');
   updateHud();
 
   setTimeout(() => {
+    if (!S.started) { S.busy = false; padEl.classList.remove('locked'); return; }
     S.stage += 1;
+    Save.data.stage = S.stage;
+    S.cage = null;
     S.monster = makeMonster(S.stage);
     S.monsterId = S.monster.id;
     addDex(S.monster.id);
+    S.bgSweep = 1;
+    S.flashA = 0.18;
+    S.flashColor = '#ffffff';
     Sound.summon();
+    const themeName = window.MMWWorld ? MMWWorld.label(S.monster.theme) : '';
+    if (themeName) showToast('⚡ ' + themeName + ' — 새 괴물 등장!', true);
+    Save.persist();
     S.busy = false;
     padEl.classList.remove('locked');
     updateHud();
     newProblem();
-  }, 1000);
+  }, 1060);
 }
 
 /* ---------------- 패드 ---------------- */
@@ -1232,34 +1655,175 @@ function drawThumb(cv, def, size) {
 
 function renderDex() {
   dexListEl.innerHTML = '';
+  const capturedIds = Object.keys(S.hunts);
+
+  /* ── 기록 요약 ── */
+  const box = document.createElement('div');
+  box.className = 'cap-summary';
+  [
+    ['누적 사냥', String(Save.data.kills || 0), '마리'],
+    ['수집한 괴물', capturedIds.length + ' / ' + ART.MONSTERS.length, '종'],
+    ['누적 정답', String(Save.data.totalCorrect || 0), '개'],
+    ['최고 콤보', String(S.bestCombo), ''],
+    ['스테이지', String(S.stage), '']
+  ].forEach((row) => {
+    const c = document.createElement('div');
+    c.className = 'cap-stat';
+    const k = document.createElement('span'); k.textContent = row[0];
+    const v = document.createElement('b'); v.textContent = row[1];
+    c.appendChild(k); c.appendChild(v);
+    if (row[2]) { const u = document.createElement('i'); u.textContent = row[2]; c.appendChild(u); }
+    box.appendChild(c);
+  });
+  dexListEl.appendChild(box);
+
+  /* ── 백업 / 복원 ── */
+  const tools = document.createElement('div');
+  tools.className = 'cap-tools';
+  const exBtn = document.createElement('button');
+  exBtn.type = 'button'; exBtn.className = 'cap-tool';
+  exBtn.textContent = '⬇ 기록 백업';
+  exBtn.addEventListener('click', exportSave);
+  const imBtn = document.createElement('button');
+  imBtn.type = 'button'; imBtn.className = 'cap-tool';
+  imBtn.textContent = '⬆ 기록 복원';
+  imBtn.addEventListener('click', () => { if (importInput) importInput.click(); });
+  tools.appendChild(exBtn); tools.appendChild(imBtn);
+  dexListEl.appendChild(tools);
+
+  /* ── 수집함(감옥) ── */
   for (const fam of ART.families()) {
+    const list = ART.MONSTERS.filter((m) => m.family === fam);
+    const got = list.filter((d) => S.hunts[d.id]).length;
     const head = document.createElement('div');
     head.className = 'codex-group';
-    head.textContent = ART.FAMILY_LABEL[fam] + ' · ' + ART.MONSTERS.filter((m) => m.family === fam).length + '종';
-    head.style.color = ART.TINTS[ART.MONSTERS.find((m) => m.family === fam).tint].glow;
+    head.textContent = ART.FAMILY_LABEL[fam] + ' · ' + got + '/' + list.length + ' 수집';
+    head.style.color = ART.TINTS[list[0].tint].glow;
     dexListEl.appendChild(head);
     const grid = document.createElement('div');
     grid.className = 'dex-grid';
-    for (const def of ART.MONSTERS.filter((m) => m.family === fam)) {
-      const found = S.dex.has(def.id);
+    for (const def of list) {
+      const h = S.hunts[def.id];
       const card = document.createElement('div');
-      card.className = 'dex-card' + (found ? '' : ' locked') + (def.family === 'sand' ? ' sand' : '');
+      card.className = 'dex-card' + (h ? ' caged' : ' locked') + (def.family === 'sand' ? ' sand' : '');
+      if (h && S.newCapture === def.id) card.classList.add('fresh');
       const cv = document.createElement('canvas');
       cv.width = 76; cv.height = 76;
       cv.className = 'dex-thumb';
-      if (found) drawThumb(cv, def);
+      if (h) drawThumb(cv, def);
       card.appendChild(cv);
       const nm = document.createElement('div');
       nm.className = 'dex-name';
-      nm.textContent = found ? def.name : '???';
+      nm.textContent = h ? def.name : '???';
       const fm = document.createElement('div');
       fm.className = 'dex-fam';
-      fm.textContent = found ? ART.FAMILY_LABEL[def.family] : '미발견';
+      fm.textContent = h ? ART.FAMILY_LABEL[def.family] : '미발견';
       card.appendChild(nm); card.appendChild(fm);
+      if (h) {
+        const cnt = document.createElement('div');
+        cnt.className = 'dex-count';
+        cnt.textContent = '×' + h.n;
+        card.appendChild(cnt);
+      }
       grid.appendChild(card);
     }
     dexListEl.appendChild(grid);
   }
+}
+
+/* ---------------- 기록 백업 · 복원 ---------------- */
+function exportSave() {
+  try {
+    const payload = { app: 'monster-math-warmup', v: SAVE_VERSION, savedAt: new Date().toISOString(), data: Save.data };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    a.href = url;
+    a.download = '괴물격파-기록-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    showToast('기록을 파일로 저장했어!', true);
+  } catch (err) {
+    showToast('백업에 실패했어', true);
+  }
+}
+
+function sanitizeData(raw) {
+  const d = raw && raw.data ? raw.data : raw;
+  if (!d || typeof d !== 'object') return null;
+  const out = {
+    v: SAVE_VERSION,
+    bestCombo: Math.max(0, Number(d.bestCombo) || 0),
+    kills: Math.max(0, Number(d.kills) || 0),
+    totalCorrect: Math.max(0, Number(d.totalCorrect) || 0),
+    stage: Math.max(1, Number(d.stage) || 1),
+    unlocked: Array.isArray(d.unlocked) ? d.unlocked.filter((x) => typeof x === 'string' && TECHNIQUES.some((t) => t.id === x)) : [],
+    dex: Array.isArray(d.dex) ? d.dex.filter((x) => typeof x === 'string' && ART.MONSTERS.some((m) => m.id === x)) : [],
+    hunts: {},
+    muted: !!d.muted,
+    mode: MODES[d.mode] ? d.mode : 'add'
+  };
+  const src = d.hunts && typeof d.hunts === 'object' ? d.hunts : {};
+  Object.keys(src).forEach((id) => {
+    if (!ART.MONSTERS.some((m) => m.id === id)) return;
+    const h = src[id];
+    if (!h || typeof h !== 'object') return;
+    out.hunts[id] = { n: Math.max(1, Math.floor(Number(h.n) || 1)), first: Number(h.first) || 0, last: Number(h.last) || 0 };
+  });
+  out.dex = Array.from(new Set(out.dex.concat(Object.keys(out.hunts))));
+  return out;
+}
+
+function applySaveData(data) {
+  Save.data = data;
+  Save.persist();
+  S.bestCombo = data.bestCombo;
+  S.kills = data.kills;
+  S.totalCorrect = data.totalCorrect;
+  S.stage = data.stage;
+  S.unlocked = new Set(data.unlocked);
+  S.dex = new Set(data.dex);
+  S.hunts = data.hunts;
+  S.mode = DATA_MODE_OK(data.mode) ? data.mode : 'add';
+  Sound.muted = !!data.muted;
+  muteBtn.textContent = Sound.muted ? '🔇' : '🔊';
+  Sound.applyMute();
+  applyModeUi();
+  refreshRecords();
+  updateHud();
+}
+const DATA_MODE_OK = (m) => !!MODES[m];
+
+function importSave(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = sanitizeData(JSON.parse(String(reader.result)));
+      if (!data) throw new Error('bad');
+      applySaveData(data);
+      showToast('기록 복원 완료! ' + Object.keys(data.hunts).length + '종 수집', true);
+      renderDex();
+    } catch (err) {
+      showToast('복원할 수 없는 파일이야', true);
+    }
+  };
+  reader.onerror = () => showToast('파일을 읽지 못했어', true);
+  reader.readAsText(file);
+}
+
+function refreshRecords() {
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('recBest', S.bestCombo);
+  set('recKills', S.kills);
+  set('recDex', Object.keys(S.hunts).length);
+  set('recStage', S.stage);
+  set('recCorrect', Save.data.totalCorrect || 0);
+  const btn = $('startBtn');
+  if (btn) btn.textContent = S.stage > 1 || S.kills > 0 ? '⚔️ 이어서 배틀! (STAGE ' + S.stage + ')' : '⚔️ 배틀 시작!';
 }
 
 function openCodex(tab) {
@@ -1316,11 +1880,14 @@ function startGame() {
   Sound.start();
   S.started = true;
   S.busy = false;
-  S.stage = 1;
+  S.stage = Math.max(1, S.stage || 1);
   S.combo = 0;
   S.power = 0;
+  S.capAlt = 0;
+  S.cage = null;
+  S.newCapture = null;
   S.bag = shuffleBag();
-  S.monster = makeMonster(1);
+  S.monster = makeMonster(S.stage);
   S.monsterId = S.monster.id;
   addDex(S.monster.id);
   effects = [];
@@ -1328,6 +1895,7 @@ function startGame() {
   updateHud();
   newProblem();
   Sound.summon();
+  S.bgSweep = 0.8;
   setTimeout(() => { if (S.monster) S.monster.enter = 0; }, 0);
 }
 
@@ -1347,15 +1915,28 @@ function init() {
   S.mode = MODES[Save.data.mode] ? Save.data.mode : 'add';
   S.unlocked = new Set(Save.data.unlocked.filter((id) => TECHNIQUES.some((t) => t.id === id)));
   S.dex = new Set(Save.data.dex.filter((id) => ART.MONSTERS.some((m) => m.id === id)));
+  S.hunts = Save.data.hunts || {};
   S.bestCombo = Save.data.bestCombo;
   S.kills = Save.data.kills;
+  S.totalCorrect = Save.data.totalCorrect || 0;
+  S.stage = Math.max(1, Save.data.stage || 1);
   Sound.muted = !!Save.data.muted;
   muteBtn.textContent = Sound.muted ? '🔇' : '🔊';
   muteBtn.setAttribute('aria-pressed', String(Sound.muted));
 
-  $('recBest').textContent = S.bestCombo;
-  $('recKills').textContent = S.kills;
-  $('recDex').textContent = S.dex.size;
+  /* 기록 복원용 파일 입력 */
+  importInput = document.createElement('input');
+  importInput.type = 'file';
+  importInput.accept = 'application/json,.json';
+  importInput.hidden = true;
+  importInput.addEventListener('change', () => {
+    const f = importInput.files && importInput.files[0];
+    if (f) importSave(f);
+    importInput.value = '';
+  });
+  document.body.appendChild(importInput);
+
+  refreshRecords();
 
   buildPad();
   renderCodexCount();
@@ -1365,7 +1946,7 @@ function init() {
 
   startBtn.addEventListener('click', startGame);
   muteBtn.addEventListener('click', toggleMute);
-  codexBtn.addEventListener('click', () => openCodex('tech'));
+  codexBtn.addEventListener('click', () => openCodex('dex'));
   $('codexClose').addEventListener('click', closeCodex);
   codexModal.addEventListener('click', (e) => { if (e.target === codexModal) closeCodex(); });
   document.querySelectorAll('.codex-tab').forEach((b) => {
@@ -1401,15 +1982,26 @@ function init() {
 Save.load = function () {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
-      const o = JSON.parse(raw);
-      this.data.bestCombo = Number(o.bestCombo) || 0;
-      this.data.kills = Number(o.kills) || 0;
-      this.data.unlocked = Array.isArray(o.unlocked) ? o.unlocked.filter((x) => typeof x === 'string') : [];
-      this.data.dex = Array.isArray(o.dex) ? o.dex.filter((x) => typeof x === 'string') : [];
-      this.data.muted = !!o.muted;
-      this.data.mode = MODES[o.mode] ? o.mode : 'add';
-    }
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    this.data.bestCombo = Number(o.bestCombo) || 0;
+    this.data.kills = Number(o.kills) || 0;
+    this.data.totalCorrect = Number(o.totalCorrect) || 0;
+    this.data.stage = Math.max(1, Number(o.stage) || 1);
+    this.data.unlocked = Array.isArray(o.unlocked) ? o.unlocked.filter((x) => typeof x === 'string') : [];
+    this.data.dex = Array.isArray(o.dex) ? o.dex.filter((x) => typeof x === 'string') : [];
+    this.data.muted = !!o.muted;
+    this.data.mode = MODES[o.mode] ? o.mode : 'add';
+    /* 괴물별 사냥 기록 */
+    const hunts = {};
+    const src = o.hunts && typeof o.hunts === 'object' ? o.hunts : {};
+    Object.keys(src).forEach((id) => {
+      const h = src[id];
+      if (!h || typeof h !== 'object') return;
+      hunts[id] = { n: Math.max(1, Math.floor(Number(h.n) || 1)), first: Number(h.first) || 0, last: Number(h.last) || 0 };
+    });
+    this.data.hunts = hunts;
+    this.data.v = SAVE_VERSION;
   } catch (err) { /* 저장된 기록이 없거나 깨져도 게임은 그대로 시작 */ }
 };
 Save.persist = function () {
@@ -1449,20 +2041,46 @@ window.MMW = {
     return {
       started: S.started, busy: S.busy, mode: S.mode, stage: S.stage, kills: S.kills,
       combo: S.combo, bestCombo: S.bestCombo, wrong: S.wrong,
+      totalCorrect: S.totalCorrect,
       hp: S.monster ? Math.round(S.monster.hp) : null,
       maxHp: S.monster ? S.monster.maxHp : null,
+      hits: S.monster ? S.monster.hits : null,
+      hitsToKill: S.monster ? S.monster.hitsToKill : null,
       monster: S.monster ? S.monster.name : null,
       monsterId: S.monster ? S.monster.id : null,
       monsterFamily: S.monster ? S.monster.family : null,
+      theme: S.monster ? S.monster.theme : null,
+      attack: S.monster && S.monster.atk ? S.monster.atk.type : null,
+      dying: S.monster ? !!S.monster.dying : false,
+      deathMode: S.monster ? S.monster.deathMode : null,
+      cage: !!S.cage,
       boss: S.monster ? !!S.monster.boss : false,
       question: { a: S.cur.a, b: S.cur.b, op: S.cur.op, answer: S.cur.answer },
       unlocked: S.unlocked.size,
       dex: S.dex.size,
+      captured: Object.keys(S.hunts).length,
       effects: effects.length,
       power: Number(S.power.toFixed(2)),
       quality: S.quality
     };
   },
+  /* 검증용: 저장 기록 요약 */
+  records() {
+    return {
+      kills: Save.data.kills, totalCorrect: Save.data.totalCorrect, stage: Save.data.stage,
+      bestCombo: Save.data.bestCombo, captured: Object.keys(Save.data.hunts || {}).length,
+      hunts: Save.data.hunts, dex: Save.data.dex.length, unlocked: Save.data.unlocked.length,
+      mode: Save.data.mode, rawKey: SAVE_KEY
+    };
+  },
+  /* 검증용: 괴물 공격 모션을 즉시 재생 */
+  attack(type) {
+    if (!S.started || !S.monster) return null;
+    startAttack(S.monster, type || 'punch');
+    return S.monster.atk ? S.monster.atk.type : null;
+  },
+  exportSave,
+  themeLabels() { return window.MMWWorld ? Object.keys(MMWWorld.THEMES).map((k) => [k, MMWWorld.label(k)]) : []; },
   /* 검증용: 특정 괴물 소환 / 콤보 지정 (게임 흐름은 그대로) */
   spawn(id) {
     if (!S.started) return null;

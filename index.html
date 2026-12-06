@@ -4,12 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0a0f24">
-<meta name="description" content="105종 괴물을 108가지 기술로 격파하는 7세용 수학 워밍업 게임">
+<meta name="description" content="정답 2개로 105종 괴물을 격파하고 수집하는 7세용 수학 워밍업 게임">
 <title>⚔️ 거대 괴물 격파! 수학 워밍업</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
+<script>
+/* 정적 파일 로딩 오류(문법 오류 포함)를 화면 없이도 확인할 수 있게 모아 둔다 */
+window.__loadErrors = [];
+window.addEventListener('error', function (e) {
+  var t = e.target;
+  if (t && t.tagName === 'SCRIPT') {
+    window.__loadErrors.push('script: ' + (t.src || ''));
+    return;
+  }
+  window.__loadErrors.push((e.message || 'error') + ' @' + (e.filename || '') + ':' + (e.lineno || 0));
+}, true);
+</script>
 </head>
 <body>
 <div id="app">
@@ -21,17 +33,18 @@
       </div>
       <div class="hud-btns">
         <button id="modeBtn" class="hbtn" aria-label="문제 모드 바꾸기"><span id="modeIcon">➕</span> <span class="hbtn-txt" id="modeName">덧셈</span></button>
-        <button id="codexBtn" class="hbtn" aria-label="도감 열기">📖 <span class="hbtn-txt">도감</span> <b id="codexCount">0/108</b></button>
+        <button id="codexBtn" class="hbtn" aria-label="수집함 열기">🗄 <span class="hbtn-txt">수집</span> <b id="codexCount">0/105</b></button>
         <button id="muteBtn" class="hbtn icon" aria-label="소리 켜고 끄기" aria-pressed="false">🔊</button>
       </div>
     </div>
     <div class="hp" role="progressbar" aria-label="괴물 체력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
       <div id="hpFill"></div>
-      <span id="hpText">60 / 60</span>
+      <i class="hp-notch" aria-hidden="true"></i>
+      <span id="hpText">남은 2타</span>
     </div>
     <div class="stat-row">
       <div class="stat"><b id="combo">0</b><span>콤보</span></div>
-      <div class="stat"><b id="kills">0</b><span>처치</span></div>
+      <div class="stat"><b id="kills">0</b><span>사냥</span></div>
       <div class="stat"><b id="best">0</b><span>최고 콤보</span></div>
     </div>
   </header>
@@ -45,7 +58,7 @@
     <div id="pops" aria-hidden="true"></div>
     <div id="questionBox">
       <div class="q" id="question"><span id="qa">1</span><span class="op" id="qop">+</span><span id="qb">1</span><span class="eq">=</span><span id="qans">?</span></div>
-      <div class="tier-hint" id="tierHint">콤보를 쌓으면 강력한 기술이 터져!</div>
+      <div class="tier-hint" id="tierHint">정답 2개면 괴물 격파! 콤보를 쌓으면 강한 기술!</div>
     </div>
   </main>
 
@@ -62,12 +75,13 @@
         <button type="button" class="seg-btn" data-mode="mix">⚡ 섞어 풀기</button>
       </div>
       <ul class="how">
-        <li><b>정답</b>을 누르면 공격! (0 ~ 14 버튼)</li>
+        <li><b>정답 2개</b>면 괴물 격파! 한 타 맞히고, 막타로 끝내요</li>
         <li>맞히면 <b>콤보</b>가 쌓여 더 화려한 기술이 터져요</li>
-        <li>괴물을 쓰러뜨리면 <b>새 괴물</b>이 등장! (모래 괴물도 있어요)</li>
+        <li>격파한 괴물은 <b>우주로 날아가거나 감옥에 갇혀</b> 수집돼요</li>
+        <li>기록은 저절로 저장돼서 다음에 이어서 할 수 있어요</li>
       </ul>
       <button id="startBtn">⚔️ 배틀 시작!</button>
-      <p class="records">최고 콤보 <b id="recBest">0</b> · 처치 <b id="recKills">0</b> · 괴물 <b id="recDex">0</b>/105</p>
+      <p class="records">스테이지 <b id="recStage">1</b> · 사냥 <b id="recKills">0</b>마리 · 정답 <b id="recCorrect">0</b>개<br>수집 <b id="recDex">0</b>/105 · 최고 콤보 <b id="recBest">0</b></p>
     </div>
   </div>
 
@@ -89,21 +103,22 @@
   <div id="codexModal" class="screen modal" hidden>
     <div class="panel codex-panel">
       <div class="codex-head">
-        <h2>📖 도감</h2>
+        <h2>🗄 수집함 &amp; 도감</h2>
         <button id="codexClose" class="close" aria-label="닫기">✕</button>
       </div>
       <div class="codex-tabs" role="tablist">
-        <button type="button" class="codex-tab on" data-tab="tech" role="tab">기술 <b id="codexTitleCount">0/108</b></button>
-        <button type="button" class="codex-tab" data-tab="dex" role="tab">괴물 <b id="dexTitleCount">0/105</b></button>
+        <button type="button" class="codex-tab on" data-tab="dex" role="tab">수집함 <b id="dexTitleCount">0/105</b></button>
+        <button type="button" class="codex-tab" data-tab="tech" role="tab">기술 <b id="codexTitleCount">0/108</b></button>
       </div>
-      <p class="codex-note">콤보가 높을수록 더 강한 기술이 해금되고, 새로운 괴물을 만나면 도감에 기록돼요.</p>
-      <div id="codexList" class="codex-list"></div>
-      <div id="dexList" class="codex-list dex-list" hidden></div>
+      <p class="codex-note">격파한 괴물은 감옥에 갇혀 여기에 보관돼요. 기록은 자동 저장되고, 기기를 옮길 땐 백업 파일을 쓰세요.</p>
+      <div id="dexList" class="codex-list dex-list"></div>
+      <div id="codexList" class="codex-list" hidden></div>
     </div>
   </div>
 </div>
-<script src="monsters.js?v=25"></script>
-<script src="fx.js?v=25"></script>
-<script src="game.js?v=25"></script>
+<script src="monsters.js?v=26"></script>
+<script src="world.js?v=26"></script>
+<script src="fx.js?v=26"></script>
+<script src="game.js?v=26"></script>
 </body>
 </html>
